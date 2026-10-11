@@ -1,0 +1,5 @@
+# Use the CUDA-enabled torch already installed in your RunPod PyTorch image.
+# Local validation used torch 2.14.1; torch >=2.6 is required for this workflow.
+numpy==2.5.3
+pandas==3.0.6
+scikit-learn==1.9.1

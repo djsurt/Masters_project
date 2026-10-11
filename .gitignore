@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environments
+.venv/
+.python/
+.env
+.env.*
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Experiment outputs (fresh training runs and preserved RunPod results)
+runs/
+*.keras
+*.h5
+*.pt
+*.pth
+*.ckpt
+*.pkl
+
+# Generated RunPod bundles (rebuild with scripts/build_*_bundle.py)
+artifacts/bundles/*.tar.gz
+artifacts/bundles/legacy/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+.impeccable/
+*.swp
+
+# Separate local repos (site sources)
+model-visualization/
+pytorch-model-visualization/

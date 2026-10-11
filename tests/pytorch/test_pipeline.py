@@ -1,0 +1,102 @@
+"""RunPod checks; TensorFlow is not required."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+from sklearn.metrics import f1_score
+
+from malware_detection.pytorch.data import prepare_data
+from malware_detection.pytorch.model import PaperTransformer
+from malware_detection.pytorch.train import run_epoch
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class TorchPipelineTests(unittest.TestCase):
+    def test_attention_learning_and_checkpoint(self):
+        torch.manual_seed(42)
+        model = PaperTransformer()
+        x, y = torch.rand(8, 33), torch.tensor([0., 1.] * 4)
+        tokens = model.feature_projection(x.unsqueeze(-1)) + model.position_encoding
+        _, scores = model.blocks[0].attention(tokens, tokens, tokens, average_attn_weights=False)
+        self.assertEqual(tuple(scores.shape), (8, 8, 33, 33))
+        torch.testing.assert_close(scores.sum(-1), torch.ones(8, 8, 33))
+        before = model.feature_projection.weight.detach().clone()
+        loss, _ = run_epoch(model, [(x, y)], torch.device("cpu"), torch.optim.Adam(model.parameters()))
+        self.assertTrue(np.isfinite(loss))
+        self.assertFalse(torch.equal(before, model.feature_projection.weight))
+        model.eval()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "best.pt"
+            torch.save({"state_dict": model.state_dict(), "model_config": model.config}, path)
+            saved = torch.load(path, weights_only=True)
+            restored = PaperTransformer(**saved["model_config"])
+            restored.load_state_dict(saved["state_dict"])
+            restored.eval()
+            torch.testing.assert_close(restored(x), model(x))
+
+    def test_all_reference_splits_and_scalers(self):
+        raw = pd.read_csv(ROOT / "data" / "Malware dataset.csv")
+        reference_root = ROOT / "reference_splits"
+        if not reference_root.exists():
+            reference_root = ROOT / "runpod-results/runs"
+        for split in ("row", "hash"):
+            for seed in range(42, 47):
+                with self.subTest(split=split, seed=seed):
+                    path = reference_root / f"paper_{split}_five/seed_{seed}/split.csv"
+                    parts, scaler, features = prepare_data(ROOT / "data" / "Malware dataset.csv", split, seed, path)
+                    self.assertEqual([len(p["y"]) for p in parts.values()], [64000, 16000, 20000])
+                    ref = pd.read_csv(path)
+                    for name, part in parts.items():
+                        np.testing.assert_array_equal(part["rows"], ref.loc[ref.partition == name, "source_row"])
+                    train = raw.loc[parts["train"]["rows"], features]
+                    np.testing.assert_array_equal(scaler.data_min_, train.min().to_numpy())
+                    np.testing.assert_array_equal(scaler.data_max_, train.max().to_numpy())
+                    overlap = set(parts["train"]["hashes"]) & set(parts["test"]["hashes"])
+                    self.assertEqual(len(overlap), 0 if split == "hash" else 100)
+
+    def test_rejects_invalid_saved_split(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "split.csv"
+            pd.DataFrame({"source_row": [0, 0], "hash": ["x", "x"], "partition": ["train", "test"]}).to_csv(path, index=False)
+            with self.assertRaisesRegex(ValueError, "exactly once"):
+                prepare_data(ROOT / "data" / "Malware dataset.csv", split_file=path)
+
+    def test_cli_training_and_evaluation(self):
+        # Small real-data subset exercises the complete CLI without a full run.
+        raw = pd.read_csv(ROOT / "data" / "Malware dataset.csv")
+        fixture = raw.groupby(["classification", "hash"]).head(2)
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            csv_path, output = folder / "data.csv", folder / "run"
+            fixture.to_csv(csv_path, index=False)
+            command = [sys.executable, "-m", "malware_detection.pytorch.train", "--csv", str(csv_path),
+                       "--device", "cpu", "--epochs", "1", "--output", str(output)]
+            result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            metrics = json.loads((output / "metrics.json").read_text())
+            p = pd.read_csv(output / "predictions.csv")
+            self.assertEqual(len(p), 40)
+            self.assertAlmostEqual(f1_score(p.label, p.prediction), metrics["classification_report"]["malware"]["f1-score"])
+            checkpoint = torch.load(output / "best.pt", weights_only=True)
+            model = PaperTransformer(**checkpoint["model_config"])
+            model.load_state_dict(checkpoint["state_dict"])
+            model.eval()
+            parts, _, _ = prepare_data(csv_path, split_file=output / "split.csv")
+            with torch.no_grad():
+                expected = model(torch.from_numpy(parts["test"]["x"])).sigmoid().numpy()
+            np.testing.assert_allclose(expected, p.malware_probability, atol=1e-6)
+            # Existing results must not be overwritten.
+            result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
