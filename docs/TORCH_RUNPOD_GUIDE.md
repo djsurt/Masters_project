@@ -33,7 +33,9 @@ implementation uses mixed precision in this pipeline.
 Local checks passed using PyTorch 2.14.1 on CPU: copied TensorFlow weights produce
 matching probabilities (atol 2e-6, rtol 2e-5); all ten reference partitions and
 training-only scaler extrema pass; a small end-to-end training/evaluation/checkpoint
-test passes. CUDA training and full-dataset PyTorch scores remain to be measured.
+test passes. Full CUDA runs (RTX 3090, PyTorch 2.8.0, CUDA 12.8) have since been
+completed for both splits; results are in the PyTorch replication section of
+[REPRODUCTION_RESULTS.md](REPRODUCTION_RESULTS.md).
 
 ## Reading order
 
@@ -114,6 +116,9 @@ Read each experiment's `summary.json`. TensorFlow comparison targets are:
 | --- | --- | --- |
 | Row | 0.99984998 +/- 0.00012751 | 0.99985 |
 | Hash | 0.87601725 +/- 0.04200666 | 0.87321 |
+
+Measured PyTorch results on the same partitions: row 0.99993999 +/- 0.00013419
+(accuracy 0.99994); hash 0.86193817 +/- 0.05468163 (accuracy 0.86113).
 
 Row tests share sample identities with training. Hash tests hold out identities,
 but still score individual observations, not one aggregate prediction per hash.

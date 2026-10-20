@@ -2,7 +2,7 @@
 
 This study reproduced the Transformer classifier described by Ananbeh and Alnozami in *Transformer-based deep learning framework for malware detection in Linux environments using structured process-level features* (2026). The reproduced model achieved a mean malware F1-score of **0.999850 ± 0.000128** under a stratified row split, consistent with the paper's finding of near-perfect performance on held-out records. However, when all observations belonging to each sample identifier were kept together, mean F1 fell to **0.876017 ± 0.042007**. This 12.383-percentage-point difference shows that the evaluation split materially changes the conclusion about generalization to previously unseen samples.
 
-The measured results below come from ten completed **TensorFlow** runs saved in this repository. The paper's five baseline models are included as published reference results; no newly trained baseline or PyTorch Transformer benchmark results are claimed here.
+The main measured results below come from ten completed **TensorFlow** runs saved in this repository. A PyTorch port of the same architecture was then trained on the identical partitions as a cross-framework check; its ten runs are reported in a [separate section](#pytorch-replication) and lead to the same conclusions. The paper's five baseline models are included as published reference results; no newly trained baseline results are claimed here.
 
 ## Dataset and experimental method
 
@@ -61,6 +61,36 @@ Each test set contains 10,000 benign and 10,000 malware records. FP counts benig
 
 The row-split runs made between zero and seven errors per 20,000 test records. Their F1 varied only from 0.999650 to 1.000000. Hash-split runs made between 1,488 and 3,714 errors, with F1 ranging from 0.826254 to 0.926844. Mean macro-F1 was 0.999850 for the row split and 0.872813 for the hash split. Accuracy was 0.999850 ± 0.000127 and 0.873210 ± 0.047342, respectively. All displayed statistics are rounded after calculation from individual predictions; the means are not calculated from rounded table entries or from pooled confusion matrices.
 
+## PyTorch replication
+
+The same architecture was ported to PyTorch ([model](../malware_detection/pytorch/model.py), [training pipeline](../malware_detection/pytorch/train.py)) and trained from scratch with the same hyperparameters, early-stopping rule, and threshold. Each run reused the saved TensorFlow `split.csv` for its seed, so both frameworks were trained, validated, and tested on exactly the same rows, with the test set in the same order. Runs used a RunPod NVIDIA GeForce RTX 3090 with PyTorch 2.8.0 (CUDA 12.8) and Python 3.12.3. Identical seed numbers do not give identical initial weights across frameworks, so the comparison is between independently trained models evaluated on shared partitions.
+
+| Split | Framework | Malware precision | Malware recall | Malware F1, mean ± SD | Accuracy, mean ± SD |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Row | TensorFlow | 0.999900 | 0.999800 | 0.999850 ± 0.000128 | 0.999850 ± 0.000127 |
+| Row | PyTorch | 0.999980 | 0.999900 | 0.999940 ± 0.000134 | 0.999940 ± 0.000134 |
+| Hash | TensorFlow | 0.867707 | 0.888760 | 0.876017 ± 0.042007 | 0.873210 ± 0.047342 |
+| Hash | PyTorch | 0.868841 | 0.861920 | 0.861938 ± 0.054682 | 0.861130 ± 0.057519 |
+
+| Split | Seed | PyTorch malware F1 | TensorFlow malware F1 | PyTorch FP | PyTorch FN | Prediction agreement | PyTorch epochs (best) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Row | 42 | 1.000000 | 0.999850 | 0 | 0 | 0.9999 | 15 (11) |
+| Row | 43 | 1.000000 | 1.000000 | 0 | 0 | 1.0000 | 20 (19) |
+| Row | 44 | 1.000000 | 0.999850 | 0 | 0 | 0.9999 | 14 (10) |
+| Row | 45 | 0.999700 | 0.999900 | 1 | 5 | 0.9997 | 11 (7) |
+| Row | 46 | 1.000000 | 0.999650 | 0 | 0 | 0.9997 | 14 (10) |
+| Hash | 42 | 0.795627 | 0.842843 | 1,677 | 2,286 | 0.8966 | 6 (2) |
+| Hash | 43 | 0.884075 | 0.878245 | 175 | 1,939 | 0.9792 | 4 (0) |
+| Hash | 44 | 0.815596 | 0.826254 | 2,804 | 1,183 | 0.9701 | 4 (0) |
+| Hash | 45 | 0.886839 | 0.926844 | 1,824 | 580 | 0.9331 | 4 (0) |
+| Hash | 46 | 0.927554 | 0.905900 | 503 | 916 | 0.9468 | 14 (10) |
+
+Prediction agreement is the fraction of the 20,000 test records on which the two frameworks' models assign the same class. Epochs are counted from zero; "best" is the epoch whose checkpoint was evaluated.
+
+The PyTorch results reproduce both TensorFlow findings. On the row split, four of five runs classified all 20,000 test records correctly and the fifth made six errors; the two frameworks agree on at least 99.97% of test records in every run. On the hash split, mean F1 fell by 13.800 percentage points relative to the row split, compared with 12.383 points in TensorFlow. The PyTorch hash-split mean is 1.408 points below TensorFlow's, but PyTorch is higher for two seeds and lower for three, and the difference is small relative to the seed-to-seed standard deviation of either framework. Five paired runs cannot distinguish the two implementations, so this gap should not be read as a framework effect.
+
+The PyTorch training histories also show how quickly the hash-split models stop generalizing to new identities. In three of five hash-split runs, the lowest validation loss occurred after the first epoch. For seed 44, training accuracy rose from 0.895 to 0.998 over four epochs while validation loss rose from 0.247 to 0.820. The saved TensorFlow metrics do not record the selected epoch, so this pattern cannot be compared directly across frameworks.
+
 ## Interpretation and limitations
 
 The reproduction supports the original paper's central observation that a small Transformer can classify held-out records from this dataset with near-perfect performance. It also shows that this result is sensitive to how records are partitioned. Keeping identities together lowers mean F1 by 12.383 percentage points and increases variation across seeds. The direct split audit confirms that row-split test observations share sample identities with training observations even though the identifier itself is excluded from the predictors. Correlated observations and sample-specific feature patterns can therefore make row-level performance optimistic for the task of detecting previously unseen samples. These experiments show the association with split strategy; they do not isolate a particular memorization mechanism.
@@ -72,9 +102,9 @@ The hash split still evaluates only 20 held-out identifiers per run, with many c
 ## Sources and verification
 
 - **Original paper:** Ananbeh, O., and Alnozami, W. (2026). *Transformer-based deep learning framework for malware detection in Linux environments using structured process-level features*. *Journal of Computer Virology and Hacking Techniques*, 22, article 45. DOI: `10.1007/s11416-026-00629-w`. Local source: [AnchorPaper.pdf](../papers/AnchorPaper.pdf), Sections 3–4, Tables 3–5, and Section 6. Tables 4–5 were checked against the rendered PDF page.
-- **Completed experiments:** [row-split runs](../runpod-results/runs/paper_row_five/) and [hash-split runs](../runpod-results/runs/paper_hash_five/), five seeds each. The separate `paper_row_trial` directory is a preliminary trial and is excluded from these summaries.
+- **Completed experiments:** [row-split runs](../runpod-results/runs/paper_row_five/) and [hash-split runs](../runpod-results/runs/paper_hash_five/), five seeds each. The separate `paper_row_trial` directory is a preliminary trial and is excluded from these summaries. PyTorch replication: [row-split runs](../runpod-results/runs/torch_row_five/) and [hash-split runs](../runpod-results/runs/torch_hash_five/); `torch_row_trial` is a one-epoch pipeline check and is likewise excluded.
 - **Implementation:** [paper-style TensorFlow model](../malware_detection/tensorflow/paper_model.py) and [TensorFlow training pipeline](../malware_detection/tensorflow/train.py). The released-notebook comparison is documented in the [model guide](MODEL_GUIDE.md), which identifies the reviewed upstream revision.
-- **Audit:** [summarize_reproduction.py](../scripts/summarize_reproduction.py) recomputes both classes' precision, recall, F1, accuracy, and confusion matrices directly from all ten `predictions.csv` files; checks them against saved metrics and experiment summaries; verifies source rows, hashes, labels, the 0.5 threshold, partition coverage, class balance, and cross-partition identifier overlap; and inspects dataset completeness and training histories. It requires only the Python standard library and does not retrain models.
+- **Audit:** [summarize_reproduction.py](../scripts/summarize_reproduction.py) recomputes both classes' precision, recall, F1, accuracy, and confusion matrices directly from all ten `predictions.csv` files; checks them against saved metrics and experiment summaries; verifies source rows, hashes, labels, the 0.5 threshold, partition coverage, class balance, and cross-partition identifier overlap; and inspects dataset completeness and training histories. It requires only the Python standard library and does not retrain models. It currently covers the TensorFlow runs only. The PyTorch runs were checked separately: the metrics above were recomputed from all ten PyTorch `predictions.csv` files and match the saved metrics; every PyTorch `split.csv` is byte-identical to the TensorFlow file for the same split and seed; test-record order matches; hash-split partitions share no identifiers; and every run records the audited dataset SHA-256 and CUDA execution.
 
 Reproduce the audit from the repository root:
 
