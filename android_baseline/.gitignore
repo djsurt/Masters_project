@@ -1,0 +1,5 @@
+out/parquet/
+out/cache/
+out/manifest/
+out/**/*.parquet
+out/*.log

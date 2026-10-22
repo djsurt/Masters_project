@@ -1,0 +1,15 @@
+,mean_gain_share
+mm_struct_mmap_base,0.47265217880206567
+mm_struct_map_count,0.17858634781298335
+mm_struct_arg_end,0.08099765137377599
+mm_struct_end_data,0.07893551599840007
+mm_struct_def_flags,0.06522513861951858
+mm_struct_mmap_legacy_base,0.04970965803647872
+mm_struct_start_brk,0.028812047092473193
+mm_struct_arg_start,0.019641410107241474
+mm_struct_end_code,0.011203704253514815
+mm_struct_stack_vm,0.009357571360622489
+mm_struct_brk,0.00363009328868414
+mm_struct_start_data,0.0010765447727555002
+mm_struct_start_stack,0.00017213848148594173
+mm_struct_start_code,0.0

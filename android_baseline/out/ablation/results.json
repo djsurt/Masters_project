@@ -1,0 +1,215 @@
+{
+ "v1_no_flagged_two": {
+  "dropped": [
+   "task_struct_cpuset_slab_spread_rotor",
+   "mm_struct_hiwater_rss"
+  ],
+  "n_features": 99,
+  "per_fold": [
+   {
+    "f1": 0.9856992303980562,
+    "balanced_accuracy": 0.9827291578520956,
+    "n": 1607088,
+    "fold": 0,
+    "best_iteration": 156
+   },
+   {
+    "f1": 0.9872761010926853,
+    "balanced_accuracy": 0.9841360162413735,
+    "n": 1608457,
+    "fold": 1,
+    "best_iteration": 67
+   },
+   {
+    "f1": 0.9788337770278359,
+    "balanced_accuracy": 0.9735826126280969,
+    "n": 1607209,
+    "fold": 2,
+    "best_iteration": 55
+   },
+   {
+    "f1": 0.9833571838107515,
+    "balanced_accuracy": 0.981053826180674,
+    "n": 1607076,
+    "fold": 3,
+    "best_iteration": 84
+   },
+   {
+    "f1": 0.9845668984507825,
+    "balanced_accuracy": 0.9807272235113277,
+    "n": 1607061,
+    "fold": 4,
+    "best_iteration": 154
+   }
+  ],
+  "f1_mean": 0.9839466381560221,
+  "f1_sd": 0.003202750036608525,
+  "bal_acc_mean": 0.9804457672827136,
+  "bal_acc_sd": 0.004073808258694645,
+  "app_vote_accuracy": 0.9867361440075794,
+  "app_vote_by_class": {
+   "benign": 0.9869402985074627,
+   "malware": 0.986610558530987
+  },
+  "app_correct_fraction_mean": 0.9803812621457326,
+  "top_features": {
+   "task_struct_cpuset_mem_spread_rotor": 0.3807,
+   "mm_struct_highest_vm_end": 0.2002,
+   "signal_struct_oublock": 0.062,
+   "mm_struct_locked_vm": 0.0573,
+   "signal_struct_gtime": 0.0557,
+   "signal_struct_maxrss": 0.0418,
+   "mm_struct_pinned_vm": 0.0236,
+   "task_struct_wakee_flip_decay_ts": 0.0192,
+   "signal_struct_cgtime": 0.0159,
+   "signal_struct_nivcsw": 0.0146
+  }
+ },
+ "v2_no_clock": {
+  "dropped": [
+   "task_struct_cpuset_slab_spread_rotor",
+   "task_struct_cpuset_mem_spread_rotor",
+   "sched_info_last_arrival",
+   "sched_info_last_queued",
+   "task_struct_wakee_flip_decay_ts",
+   "task_struct_start_time",
+   "task_struct_real_start_time",
+   "sched_info_run_delay",
+   "signal_struct_sum_sched_runtime"
+  ],
+  "n_features": 92,
+  "per_fold": [
+   {
+    "f1": 0.9691068748854323,
+    "balanced_accuracy": 0.9611315667832344,
+    "n": 1607088,
+    "fold": 0,
+    "best_iteration": 103
+   },
+   {
+    "f1": 0.9698202068152081,
+    "balanced_accuracy": 0.9633568376283135,
+    "n": 1608457,
+    "fold": 1,
+    "best_iteration": 74
+   },
+   {
+    "f1": 0.9707673543445361,
+    "balanced_accuracy": 0.9649005902630385,
+    "n": 1607209,
+    "fold": 2,
+    "best_iteration": 80
+   },
+   {
+    "f1": 0.9625716230262962,
+    "balanced_accuracy": 0.9560272265516796,
+    "n": 1607076,
+    "fold": 3,
+    "best_iteration": 89
+   },
+   {
+    "f1": 0.9683720573353021,
+    "balanced_accuracy": 0.960604094499784,
+    "n": 1607061,
+    "fold": 4,
+    "best_iteration": 131
+   }
+  ],
+  "f1_mean": 0.968127623281355,
+  "f1_sd": 0.0032295835509406072,
+  "bal_acc_mean": 0.96120406314521,
+  "bal_acc_sd": 0.00337133526670267,
+  "app_vote_accuracy": 0.9748934154429181,
+  "app_vote_by_class": {
+   "benign": 0.9757462686567164,
+   "malware": 0.9743687834736037
+  },
+  "app_correct_fraction_mean": 0.9607583449901123,
+  "top_features": {
+   "mm_struct_hiwater_rss": 0.3341,
+   "signal_struct_oublock": 0.1589,
+   "signal_struct_gtime": 0.0803,
+   "mm_struct_highest_vm_end": 0.0606,
+   "signal_struct_maxrss": 0.0435,
+   "mm_struct_pinned_vm": 0.035,
+   "signal_struct_cgtime": 0.0305,
+   "mm_struct_locked_vm": 0.0304,
+   "signal_struct_cnvcsw": 0.0239,
+   "signal_struct_nivcsw": 0.0188
+  }
+ },
+ "v3_no_clock_no_hiwater_rss": {
+  "dropped": [
+   "task_struct_cpuset_slab_spread_rotor",
+   "task_struct_cpuset_mem_spread_rotor",
+   "sched_info_last_arrival",
+   "sched_info_last_queued",
+   "task_struct_wakee_flip_decay_ts",
+   "task_struct_start_time",
+   "task_struct_real_start_time",
+   "sched_info_run_delay",
+   "signal_struct_sum_sched_runtime",
+   "mm_struct_hiwater_rss"
+  ],
+  "n_features": 91,
+  "per_fold": [
+   {
+    "f1": 0.9670500448571637,
+    "balanced_accuracy": 0.9584784035557024,
+    "n": 1607088,
+    "fold": 0,
+    "best_iteration": 112
+   },
+   {
+    "f1": 0.9687012874920579,
+    "balanced_accuracy": 0.9619038514899225,
+    "n": 1608457,
+    "fold": 1,
+    "best_iteration": 61
+   },
+   {
+    "f1": 0.9696224824316994,
+    "balanced_accuracy": 0.9631067798469193,
+    "n": 1607209,
+    "fold": 2,
+    "best_iteration": 77
+   },
+   {
+    "f1": 0.9612433052191804,
+    "balanced_accuracy": 0.9546140816356412,
+    "n": 1607076,
+    "fold": 3,
+    "best_iteration": 75
+   },
+   {
+    "f1": 0.9671333862870611,
+    "balanced_accuracy": 0.9594573094827467,
+    "n": 1607061,
+    "fold": 4,
+    "best_iteration": 94
+   }
+  ],
+  "f1_mean": 0.9667501012574325,
+  "f1_sd": 0.0032641759111734386,
+  "bal_acc_mean": 0.9595120852021864,
+  "bal_acc_sd": 0.0033054618674108844,
+  "app_vote_accuracy": 0.9720511605873994,
+  "app_vote_by_class": {
+   "benign": 0.972636815920398,
+   "malware": 0.9716908951798011
+  },
+  "app_correct_fraction_mean": 0.9596304940761111,
+  "top_features": {
+   "mm_struct_highest_vm_end": 0.3124,
+   "signal_struct_oublock": 0.1464,
+   "mm_struct_locked_vm": 0.086,
+   "signal_struct_gtime": 0.0849,
+   "signal_struct_maxrss": 0.0518,
+   "signal_struct_cgtime": 0.034,
+   "mm_struct_pinned_vm": 0.0325,
+   "signal_struct_nivcsw": 0.0299,
+   "signal_struct_cnvcsw": 0.025,
+   "signal_struct_min_flt": 0.0156
+  }
+ }
+}

@@ -1,0 +1,102 @@
+feature,median,p99,max,series_monotone_frac,series_rising_gt90pct,app_median_auc,near_copy_of
+task_struct_nvcsw,1089.0,17859.0,81630.0,0.991,0.705,0.534,
+task_struct_nivcsw,191.0,2481.0,16912.0,0.929,0.07,0.477,
+task_struct_wakee_flip_decay_ts,4294891008.0,4295433216.0,4322487808.0,0.666,0.002,0.687,"task_struct_cpuset_slab_spread_rotor, sched_info_last_arrival"
+task_struct_jobctl,0.0,0.0,65536.0,0.001,0.0,0.5,
+task_struct_stack_canary,9.13115709614483e+18,1.8266453853568238e+19,1.844671988445374e+19,0.0,0.0,0.506,
+task_struct_min_flt,6999.0,49793.0,10781493.0,0.96,0.134,0.427,
+task_struct_maj_flt,0.0,124.0,1229.0,0.188,0.0,0.632,
+task_struct_last_switch_count,481491386368.0,546793455616.0,548516102144.0,0.101,0.0,0.241,
+task_struct_sas_ss_sp,0.0,0.0,5159.0,0.0,0.0,0.5,
+task_struct_ptrace_message,0.0,4294895360.0,4322368512.0,0.124,0.0,0.579,task_struct_exit_signal
+task_struct_trace_recursion,85.0,1712.0,12135.0,0.818,0.01,0.396,task_struct_stime
+task_struct_utime,46.0,450.0,9417.0,0.779,0.001,0.526,task_struct_utimescaled
+task_struct_stime,85.0,1712.0,12135.0,0.818,0.01,0.396,task_struct_trace_recursion
+task_struct_utimescaled,46.0,450.0,9417.0,0.779,0.001,0.526,task_struct_utime
+task_struct_gtime,137.0,2125.0,13587.0,0.901,0.016,0.43,
+task_struct_acct_timexpd,1077952512.0,1077952768.0,1077953664.0,0.134,0.0,0.502,
+task_struct_flags,0.0,0.0,65537.0,0.001,0.0,0.501,
+task_struct_ptrace,209.0,1311.0,19092.0,0.318,0.138,0.349,
+task_struct_wakee_flips,0.0,0.0,2.0,0.0,0.0,0.5,
+task_struct_rt_priority,0.0,0.0,5.0,0.0,0.0,0.5,
+task_struct_btrace_seq,0.0,8.0,8.0,0.0,0.0,0.756,
+task_struct_tgid,745.0,5504.0,31501.0,0.923,0.033,0.268,
+task_struct_init_load_pct,3.0,3.0,7.0,0.0,0.0,0.501,
+task_struct_vmacache_seqnum,3.0,3.0,7.0,0.002,0.0,0.501,
+task_struct_self_exec_id,3.0,7.0,7.0,0.045,0.0,0.341,
+task_struct_on_cpu,0.0,1.0,1.0,0.035,0.0,0.503,
+task_struct_wake_cpu,116.0,130.0,139.0,0.143,0.0,0.56,task_struct_prio
+task_struct_on_rq,116.0,130.0,139.0,0.143,0.0,0.56,
+task_struct_prio,116.0,130.0,139.0,0.143,0.0,0.56,task_struct_wake_cpu
+task_struct_static_prio,8.0,8.0,8.0,0.087,0.0,0.466,
+task_struct_normal_prio,0.0,1.0,4.0,0.01,0.0,0.5,
+task_struct_nr_cpus_allowed,0.0,16.0,32.0,0.04,0.0,0.5,
+task_struct_rcu_read_lock_nesting,0.0,0.0,65280.0,0.008,0.0,0.5,
+task_struct_exit_state,-1.0,17.0,17.0,0.0,0.0,0.596,
+task_struct_exit_code,0.0,0.0,9.0,0.0,0.0,0.5,
+task_struct_exit_signal,32.0,256.0,512.0,0.123,0.0,0.576,task_struct_ptrace_message
+task_struct_nr_dirtied_pause,0.0,237.0,255.0,0.138,0.003,0.579,
+task_struct_cpuset_slab_spread_rotor,37032554496.0,1844409794560.0,92021561753600.0,0.0,0.0,0.82,"task_struct_wakee_flip_decay_ts, sched_info_last_arrival"
+task_struct_cpuset_mem_spread_rotor,37032554496.0,1957037473792.0,92021561753600.0,0.0,0.0,0.82,
+task_struct_start_time,12706852864.0,282593443839.9992,1.6528283200217154e+19,0.901,0.016,0.337,
+task_struct_real_start_time,305521819648.0,7018628880793.59,1.7044791981504463e+19,0.901,0.016,0.296,
+task_struct_acct_rss_mem1,50000.0,40000000.0,40000000.0,0.07,0.0,0.506,
+task_struct_acct_vm_mem1,50000.0,50000.0,40000000.0,0.0,0.0,0.501,
+task_struct_timer_slack_ns,1.0,64.0,136.0,0.051,0.0,0.495,
+task_struct_default_timer_slack_ns,0.0,0.0,1.0,0.001,0.0,0.5,
+task_struct_state,2089.0,3259.0,21365.0,0.312,0.064,0.293,
+mm_struct_tlb_flush_pending,794.0,5596.0,31503.0,0.956,0.113,0.288,
+mm_struct_map_count,482708127744.0,547095347200.0,548517675008.0,0.002,0.0,0.24,
+mm_struct_mmap_base,549755813888.0,549755813888.0,549755813888.0,0.002,0.0,0.244,"mm_struct_start_brk, mm_struct_brk, mm_struct_start_stack, mm_struct_arg_start, mm_struct_arg_end"
+mm_struct_mmap_legacy_base,548740038656.0,549736644608.0,549755813888.0,0.004,0.0,0.246,
+mm_struct_task_size,35048.0,81135.0,329313.0,0.83,0.016,0.104,
+mm_struct_highest_vm_end,1085531.0,1203062.0,18449000.0,0.887,0.014,0.085,
+mm_struct_hiwater_rss,1085592.0,1195794.0,18448996.0,0.316,0.05,0.084,
+mm_struct_hiwater_vm,0.0,0.0,26164.0,0.004,0.0,0.494,
+mm_struct_locked_vm,514379.0,573633.0,17851800.0,0.303,0.025,0.121,
+mm_struct_pinned_vm,36971.0,50888.0,63432.0,0.419,0.0,0.259,
+mm_struct_shared_vm,2048.0,2048.0,2048.0,0.0,0.0,0.499,
+mm_struct_exec_vm,0.0,0.0,8192.0,0.0,0.0,0.5,
+mm_struct_stack_vm,370083233792.0,434046042112.0,435211337728.0,0.002,0.0,0.234,"mm_struct_def_flags, mm_struct_start_code, mm_struct_end_code, mm_struct_start_data, mm_struct_end_data"
+mm_struct_def_flags,370083266560.0,434046074880.0,435211370496.0,0.002,0.0,0.234,"mm_struct_stack_vm, mm_struct_start_code, mm_struct_end_code, mm_struct_start_data, mm_struct_end_data"
+mm_struct_start_code,370083266560.0,434046074880.0,435211370496.0,0.002,0.0,0.234,"mm_struct_stack_vm, mm_struct_def_flags, mm_struct_end_code, mm_struct_start_data, mm_struct_end_data"
+mm_struct_end_code,370083266560.0,434046074880.0,435211370496.0,0.002,0.0,0.234,"mm_struct_stack_vm, mm_struct_def_flags, mm_struct_start_code, mm_struct_start_data, mm_struct_end_data"
+mm_struct_start_data,370746458112.0,434709331968.0,436152664064.0,0.003,0.0,0.234,"mm_struct_stack_vm, mm_struct_def_flags, mm_struct_start_code, mm_struct_end_code, mm_struct_end_data"
+mm_struct_end_data,370746458112.0,434709331968.0,436152664064.0,0.003,0.0,0.234,"mm_struct_stack_vm, mm_struct_def_flags, mm_struct_start_code, mm_struct_end_code, mm_struct_start_data"
+mm_struct_start_brk,548738367488.0,549735858176.0,549755650048.0,0.003,0.0,0.245,"mm_struct_mmap_base, mm_struct_brk, mm_struct_start_stack, mm_struct_arg_start, mm_struct_arg_end"
+mm_struct_brk,548738367488.0,549735858176.0,549755650048.0,0.003,0.0,0.245,"mm_struct_mmap_base, mm_struct_start_brk, mm_struct_start_stack, mm_struct_arg_start, mm_struct_arg_end"
+mm_struct_start_stack,548738367488.0,549735858176.0,549755650048.0,0.003,0.0,0.245,"mm_struct_mmap_base, mm_struct_start_brk, mm_struct_brk, mm_struct_arg_start, mm_struct_arg_end"
+mm_struct_arg_start,548738367488.0,549735858176.0,549755650048.0,0.003,0.0,0.245,"mm_struct_mmap_base, mm_struct_start_brk, mm_struct_brk, mm_struct_start_stack, mm_struct_arg_end"
+mm_struct_arg_end,548738367488.0,549735858176.0,549755650048.0,0.003,0.0,0.245,"mm_struct_mmap_base, mm_struct_start_brk, mm_struct_brk, mm_struct_start_stack, mm_struct_arg_start"
+mm_struct_env_start,18673.0,36571.0,313316.0,0.54,0.06,0.191,
+mm_struct_env_end,131213.0,131213.0,131213.0,0.004,0.0,0.503,
+mm_struct_saved_auxv[AT_VECTOR_SIZE],7.0,315.0,4452.0,0.662,0.002,0.393,
+mm_struct_flags,5.0,175.0,2989.0,0.67,0.002,0.415,
+signal_struct_utime,13.0,487.0,8689.0,0.327,0.002,0.736,
+signal_struct_stime,10.0,208.0,829.0,0.323,0.002,0.736,
+signal_struct_gtime,84.0,8976.0,86903.0,0.775,0.006,0.317,
+signal_struct_cgtime,41.0,1193.0,19189.0,0.745,0.005,0.332,
+signal_struct_nvcsw,141.0,4528.0,44803.0,0.325,0.002,0.731,
+signal_struct_nivcsw,54.0,2775.0,19850.0,0.329,0.002,0.733,
+signal_struct_cnvcsw,753.0,10310.0,95751.0,0.805,0.011,0.286,
+signal_struct_cnivcsw,3.0,18.0,694.0,0.257,0.0,0.637,
+signal_struct_min_flt,4289.0,49146.0,500477.0,0.329,0.002,0.735,
+signal_struct_maj_flt,0.0,6.0,108.0,0.118,0.0,0.738,
+signal_struct_cmin_flt,1080.0,6552.0,822032.0,0.326,0.0,0.51,
+signal_struct_cmaj_flt,64.0,4696.0,183088.0,0.576,0.0,0.34,
+signal_struct_inblock,0.0,5712.0,112912.0,0.125,0.0,0.741,
+signal_struct_oublock,144.0,11688.0,209784.0,0.259,0.0,0.739,
+signal_struct_cinblock,0.0,0.0,101212.0,0.007,0.0,0.5,
+signal_struct_coublock,8118.0,47838.0,111782.0,0.314,0.0,0.6,
+signal_struct_maxrss,54.0,139.0,2196.0,0.371,0.012,0.278,
+signal_struct_cmaxrss,0.0,0.0,65280.0,0.01,0.0,0.5,
+signal_struct_notify_count,0.0,0.0,1.0,0.0,0.0,0.5,
+signal_struct_group_stop_count,0.0,0.0,1.0,0.0,0.0,0.5,
+signal_struct_posix_timer_id,0.0,900.0,906.0,0.144,0.0,0.513,signal_struct_leader
+signal_struct_leader,0.0,900.0,906.0,0.144,0.0,0.513,signal_struct_posix_timer_id
+signal_struct_flags,0.0,0.0,64.0,0.015,0.0,0.5,
+signal_struct_sum_sched_runtime,47519156.0,1573707648.0,17848367104.0,0.806,0.011,0.389,
+sched_info_pcount,1377.0,18449.0,83653.0,1.0,1.0,0.55,
+sched_info_run_delay,130136352.0,1383558143.9999971,4384880128.0,0.991,0.266,0.517,
+sched_info_last_arrival,46094200832.0,1854631759052.7998,92043590238208.0,1.0,0.995,0.686,"task_struct_wakee_flip_decay_ts, task_struct_cpuset_slab_spread_rotor"
+sched_info_last_queued,0.0,65087472435.2,92043573460992.0,0.046,0.019,0.503,

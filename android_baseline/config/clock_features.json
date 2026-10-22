@@ -1,0 +1,10 @@
+{
+ "rule": "Classified from out/clock_profile.csv by values, not header names (header names are unreliable). tier1 = absolute timestamps/uptime-scale: p99 >= 1e9 and either p99/median > 1.5 (spans orders of magnitude across a recording) or a near-copy (|r|>0.9999) of such a column. tier2 = cumulative elapsed-time accumulators in ns: p99 >= 1e9 and rising within >=80% of thread series. Not included: small-scale cumulative counters (utime, stime, gtime, min_flt, nvcsw, pcount: monotone but behavioural), address-like mm_struct_* columns at ~5e11 (memory layout, not time), and task_struct_stack_canary (random 64-bit value, class AUC 0.51).",
+ "tier1_timestamps": ["task_struct_cpuset_slab_spread_rotor","task_struct_cpuset_mem_spread_rotor","sched_info_last_arrival","sched_info_last_queued","task_struct_wakee_flip_decay_ts","task_struct_start_time","task_struct_real_start_time"],
+ "tier2_elapsed_time_accumulators": ["sched_info_run_delay","signal_struct_sum_sched_runtime"],
+ "variants": {
+  "v1_no_flagged_two": ["task_struct_cpuset_slab_spread_rotor","mm_struct_hiwater_rss"],
+  "v2_no_clock": "tier1+tier2",
+  "v3_no_clock_no_hiwater_rss": "tier1+tier2+mm_struct_hiwater_rss"
+ }
+}
