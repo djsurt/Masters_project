@@ -69,6 +69,55 @@ class TorchPipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exactly once"):
                 prepare_data(ROOT / "data" / "Malware dataset.csv", split_file=path)
 
+    def test_temporal_split_on_full_dataset(self):
+        csv_path = ROOT / "data" / "Malware dataset.csv"
+        raw = pd.read_csv(csv_path)
+        parts, scaler, features = prepare_data(csv_path, "temporal")
+        self.assertEqual([len(p["y"]) for p in parts.values()], [64000, 16000, 20000])
+        self.assertNotIn("millisecond", features)
+        self.assertEqual(len(features), 32)
+        self.assertEqual(parts["train"]["x"].shape[1], 32)
+        expected_ranges = {"train": (0, 639), "validation": (640, 799), "test": (800, 999)}
+        for name, part in parts.items():
+            with self.subTest(partition=name):
+                self.assertEqual(len(set(part["hashes"])), 100)
+                times = raw.loc[part["rows"]].groupby("hash").millisecond.agg(["min", "max"])
+                self.assertTrue((times["min"] == expected_ranges[name][0]).all())
+                self.assertTrue((times["max"] == expected_ranges[name][1]).all())
+                np.testing.assert_array_equal(part["y"], raw.loc[part["rows"], "classification"].eq("malware"))
+        np.testing.assert_array_equal(scaler.data_min_, raw.loc[parts["train"]["rows"], features].min().to_numpy())
+        # Deterministic: the seed does not change assignments.
+        other, _, _ = prepare_data(csv_path, "temporal", seed=7)
+        for name in parts:
+            np.testing.assert_array_equal(parts[name]["rows"], other[name]["rows"])
+
+    def test_temporal_saved_split_round_trip_and_order_check(self):
+        csv_path = ROOT / "data" / "Malware dataset.csv"
+        parts, _, _ = prepare_data(csv_path, "temporal")
+        assignments = pd.concat([pd.DataFrame({"source_row": p["rows"], "hash": p["hashes"], "partition": name})
+                                 for name, p in parts.items()], ignore_index=True)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "split.csv"
+            assignments.to_csv(path, index=False)
+            reloaded, _, _ = prepare_data(csv_path, "temporal", split_file=path)
+            for name in parts:
+                np.testing.assert_array_equal(reloaded[name]["rows"], parts[name]["rows"])
+                np.testing.assert_array_equal(reloaded[name]["x"], parts[name]["x"])
+            # Swapping one late test row into training breaks time order.
+            first_test, first_train = assignments.index[assignments.partition == "test"][0], 0
+            assignments.loc[[first_test, first_train], "partition"] = ["train", "test"]
+            assignments.to_csv(path, index=False)
+            with self.assertRaisesRegex(ValueError, "not ordered"):
+                prepare_data(csv_path, "temporal", split_file=path)
+
+    def test_temporal_split_rejects_too_few_observations(self):
+        raw = pd.read_csv(ROOT / "data" / "Malware dataset.csv")
+        with tempfile.TemporaryDirectory() as folder:
+            csv_path = Path(folder) / "data.csv"
+            raw.groupby("hash").head(2).to_csv(csv_path, index=False)
+            with self.assertRaisesRegex(ValueError, "enough observations"):
+                prepare_data(csv_path, "temporal")
+
     def test_cli_training_and_evaluation(self):
         # Small real-data subset exercises the complete CLI without a full run.
         raw = pd.read_csv(ROOT / "data" / "Malware dataset.csv")

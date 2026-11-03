@@ -48,10 +48,23 @@ class ClassicalBaselineTests(unittest.TestCase):
         self.assertEqual((gb.loss, gb.learning_rate, gb.n_estimators, gb.max_depth),
                          ("log_loss", 0.1, 100, 3))
 
+    def test_knn_is_single_neighbour_lookup(self):
+        x, y = make_blobs(n_samples=60, centers=2, n_features=33, random_state=0)
+        knn = build_classical_model("knn", n_jobs=2).fit(x, y)
+        self.assertEqual((knn.n_neighbors, knn.p, knn.n_jobs), (1, 2, 2))
+        # Every training row is its own nearest neighbour, so it is reproduced exactly.
+        np.testing.assert_array_equal(knn.predict(x), y)
+        # A query copies the label of the closest stored row, even against the class majority.
+        stored = np.array([[0.0, 0.0], [0.1, 0.0], [0.2, 0.0], [1.0, 1.0]])
+        labels = np.array([0, 0, 0, 1])
+        lookup = build_classical_model("knn").fit(stored, labels)
+        np.testing.assert_array_equal(lookup.predict([[0.9, 0.9], [0.15, 0.0]]), [1, 0])
+        np.testing.assert_array_equal(lookup.predict_proba([[0.9, 0.9]]), [[0.0, 1.0]])
+
     def test_classical_models_do_not_import_deep_learning_frameworks(self):
         program = (
             "import sys; from malware_detection.baselines import build_classical_model; "
-            "[build_classical_model(name) for name in ('rf', 'gb', 'svm')]; "
+            "[build_classical_model(name) for name in ('rf', 'gb', 'svm', 'knn')]; "
             "assert 'torch' not in sys.modules; assert 'tensorflow' not in sys.modules"
         )
         result = subprocess.run([sys.executable, "-c", program], cwd=ROOT,

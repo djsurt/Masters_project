@@ -2,7 +2,7 @@
 
 This study reproduced the Transformer classifier described by Ananbeh and Alnozami in *Transformer-based deep learning framework for malware detection in Linux environments using structured process-level features* (2026). The reproduced model achieved a mean malware F1-score of **0.999850 ± 0.000128** under a stratified row split, consistent with the paper's finding of near-perfect performance on held-out records. However, when all observations belonging to each sample identifier were kept together, mean F1 fell to **0.876017 ± 0.042007**. This 12.383-percentage-point difference shows that the evaluation split materially changes the conclusion about generalization to previously unseen samples.
 
-The main measured results below come from ten completed **TensorFlow** runs saved in this repository. A PyTorch port of the same architecture was then trained on the identical partitions as a cross-framework check; its ten runs are reported in a [separate section](#pytorch-replication) and lead to the same conclusions. The paper's five baseline models are included as published reference results; no newly trained baseline results are claimed here.
+The main measured results below come from ten completed **TensorFlow** runs saved in this repository. A PyTorch port of the same architecture was then trained on the identical partitions as a cross-framework check; its ten runs are reported in a [separate section](#pytorch-replication) and lead to the same conclusions. The paper's five baseline models are included as published reference results. Newly trained random-forest and 1-nearest-neighbour results, together with a within-identifier temporal split, are reported separately in the [leakage analysis](#leakage-analysis).
 
 ## Dataset and experimental method
 
@@ -97,7 +97,87 @@ The reproduction supports the original paper's central observation that a small 
 
 Several factors prevent claiming an exact replication. The paper reports removing 505 records and evaluating 19,899 test records after cleaning, whereas the local file retains all 100,000 complete, distinct records. The paper discusses correlation filtering, importance-based selection, and outlier treatment without fully specifying a reproducible final procedure; this implementation uses all 33 predictors. Tokenization and per-head width are explicit local architectural choices. Framework versions, hardware, exact partitions, and possibly preprocessing therefore differ. The separate validation subset follows the paper's Section 3.8; it differs from the authors' released notebook, which uses its test partition during validation. Locally, preprocessing is fitted only on training observations.
 
-The hash split still evaluates only 20 held-out identifiers per run, with many correlated records per identifier. Repeated splits can reuse identifiers across runs, and the seed affects both initialization and partition membership. Consequently, the reported standard deviations describe variation across these five runs, rather than uncertainty from five independently collected datasets. No significance test against the paper's aggregate results is justified by these artifacts. Hash-held-out performance measures new identities within this one dataset; it does not establish generalization to new collection environments, malware families, future threats, or deployment prevalence. The source paper also acknowledges incomplete documentation of the collection environment and label verification. No external-dataset evaluation, architectural ablation, or matched baseline comparison is included in the measured results above.
+The hash split still evaluates only 20 held-out identifiers per run, with many correlated records per identifier. Repeated splits can reuse identifiers across runs, and the seed affects both initialization and partition membership. Consequently, the reported standard deviations describe variation across these five runs, rather than uncertainty from five independently collected datasets. No significance test against the paper's aggregate results is justified by these artifacts. Hash-held-out performance measures new identities within this one dataset; it does not establish generalization to new collection environments, malware families, future threats, or deployment prevalence. The source paper also acknowledges incomplete documentation of the collection environment and label verification. No external-dataset evaluation or architectural ablation is included in the measured results above; matched baseline comparisons follow in the leakage analysis.
+
+## Leakage analysis
+
+This section asks how much of the reported performance survives an evaluation without identifier leakage, and whether the architecture matters once it does. It adds three measurements: simple models under every split, the distance from each test row to the training set, and a split between the two extremes that holds out later observations of the same identifiers.
+
+### Method
+
+**Splits.** The row and hash experiments reuse the saved Transformer partitions for seeds 42–46, so every model is evaluated on exactly the same rows. The new **within-identifier temporal split** keeps all 100 identifiers in every partition but separates them in time: for each identifier, observations at `millisecond` 0–639 are used for training, 640–799 for validation, and 800–999 for testing, giving the same 64,000 / 16,000 / 20,000 rows as the other splits. The validation block therefore acts as a 160-observation gap between training and test rows. The split is deterministic. `millisecond` is removed from the predictors in this mode (32 features), because every test value would lie outside the training range.
+
+**Models.** The Transformer row and hash results are the TensorFlow runs above. The temporal Transformer runs use the PyTorch port with the same hyperparameters and early-stopping rule, five seeds, trained on CPU (PyTorch 2.14.1, scikit-learn 1.9.1, Python 3.13.9). The random forest uses the paper-era defaults in [models.py](../malware_detection/baselines/models.py). **1-NN** is not one of the paper's baselines: it stores the training rows and copies the label of the single closest one (Euclidean distance on the Min-Max features). It learns nothing, so it can score well only when test rows have near-copies in training. Both classical models are fitted on the training partition alone and use the same predictors as the Transformer for each split. Because the temporal split has no randomness and 1-NN has no initialization, temporal 1-NN is a single run, and the temporal standard deviations reflect model initialization only.
+
+**Distance.** For every test row, [nearest_neighbor_distance.py](../scripts/nearest_neighbor_distance.py) measures the Euclidean distance to the nearest training row from the same identifier and to the nearest training row from any other identifier. Features are Min-Max scaled on training rows, and `millisecond` is excluded under every split so the distance reflects process measurements rather than the time counter.
+
+### F1 under each split
+
+| Model | Row split | Within-ID temporal split | Hash split |
+| --- | ---: | ---: | ---: |
+| Transformer | 0.999850 ± 0.000128 | 0.986057 ± 0.007803 | 0.876017 ± 0.042007 |
+| Random forest | 1.000000 ± 0.000000 | 0.991069 ± 0.001844 | 0.887227 ± 0.044802 |
+| 1-NN (lookup only) | 0.999780 ± 0.000125 | 0.980903 (one run) | 0.772987 ± 0.066468 |
+
+Malware F1 per record, mean ± sample SD over five runs.
+
+| Model | Split | Seed 42 | Seed 43 | Seed 44 | Seed 45 | Seed 46 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Random forest | Row | 1.000000 | 1.000000 | 1.000000 | 1.000000 | 1.000000 |
+| Random forest | Temporal | 0.988163 | 0.992443 | 0.990613 | 0.991325 | 0.992799 |
+| Random forest | Hash | 0.864497 | 0.896491 | 0.833594 | 0.954680 | 0.886874 |
+| 1-NN | Row | 0.999600 | 0.999850 | 0.999850 | 0.999900 | 0.999700 |
+| 1-NN | Hash | 0.796607 | 0.757929 | 0.698000 | 0.738901 | 0.873499 |
+| Transformer (PyTorch) | Temporal | 0.997599 | 0.987599 | 0.987115 | 0.980835 | 0.977138 |
+
+![Malware F1 for the Transformer, random forest and 1-NN under the row, temporal and hash splits](figures/leakage/figure_4_f1_by_split.png)
+
+### Distance from test rows to the training set
+
+| Measure (range over seeds) | Row split | Temporal split | Hash split |
+| --- | ---: | ---: | ---: |
+| Median distance to nearest training row | 0.0000 | 0.1059 | 0.2278–0.2925 |
+| 90th-percentile distance | 0.0022–0.0024 | 0.4785 | 0.3923–0.6485 |
+| Test rows identical to a training row | 50.5–56.9% | 12.8% | 0% |
+| Nearest training row is from the same identifier | 99.88–99.94% | 80.2% | 0% |
+| Nearest training row has the correct label | 99.96–100.00% | 98.1% | 69.1–86.1% |
+| Nearest *other-identifier* row has the correct label | 79.0–79.9% | 79.6% | 69.1–86.1% |
+
+![Cumulative distribution of nearest-training-row distance under each split](figures/leakage/figure_5_nearest_neighbor_distance.png)
+
+The figure pools the five row-split and five hash-split seeds; the temporal split is a single partition. Distances at or below 0.0001 are drawn at the left edge.
+
+### Interpretation
+
+**The near-perfect row-split score does not require the Transformer.** A 1-NN lookup reaches 0.999780 F1 under the row split, and the random forest classified all 100,000 test records across the five seeds correctly. The distance analysis shows why: for 99.9% of row-split test records, the closest training record belongs to the same identifier, and more than half have an identical copy in training. A row-split score therefore cannot distinguish a model that learned general malware behaviour from one that recognizes identifiers it has already seen. This does not show that the Transformer itself memorizes; it shows that this evaluation cannot tell.
+
+**The paper's baseline gap is not reproduced under a row split.** The paper reports random-forest F1 of 0.79 on hold-out records; under the local row split, the same default random forest scores 1.000000. The paper's undocumented feature selection and outlier treatment could contribute, so this result does not identify the cause, but the published Transformer-over-baseline margin is not supported on these partitions.
+
+**The temporal split lies close to the row split.** All three models lose less than 2 points of F1 (0.9 for the random forest, 1.4 for the Transformer, 1.9 for 1-NN) when tested on later observations of known identifiers, compared with 11–23 points when the identifiers are unseen. Later observations stay close to earlier ones from the same process: 80% of temporal test records are still nearest to their own identifier. Five identifiers have process features that never change; all 1,000 of their test records are classified correctly by every temporal run of all three models, but excluding them leaves 1-NN accuracy at 97.99%, so they do not explain the result.
+
+**Once identifiers are held out, the architecture shows no advantage.** On identical hash-split partitions, the random forest averages 0.887 against the Transformer's 0.876. The random forest is higher in four of five seeds, with a mean paired difference of +0.011 F1, which is small relative to the seed-to-seed standard deviation of about 0.04. Five runs cannot establish an ordering between the two models, but they give no evidence that the Transformer is better. 1-NN is about 10 points lower on unseen identifiers, so trained models do capture signal that carries across identifiers beyond nearest-row lookup.
+
+In summary, about 0.88 F1 survives identifier-disjoint evaluation. The remaining 12 points of the row-split score are associated with identifier overlap between training and test data. A default random forest matches the Transformer at both levels.
+
+### Limitations of the leakage analysis
+
+Only the random forest and 1-NN were retrained; gradient boosting, SVM, 1D-CNN, and LSTM have not been run on these partitions. The temporal Transformer results come from the PyTorch port while its row and hash results come from TensorFlow; the [PyTorch replication](#pytorch-replication) found the two implementations indistinguishable on shared partitions. All metrics are per record. The limitations of the hash split described above, including the 20 held-out identifiers per run, apply equally here. Run outputs are written to the git-ignored `runs/` directory and can be regenerated with:
+
+```bash
+python -m malware_detection.baselines.experiments --models knn rf --split row \
+  --reference-root runpod-results/runs/paper_row_five --output-root runs/baselines_row_knn_rf --n-jobs -1
+python -m malware_detection.baselines.experiments --models knn rf --split hash \
+  --reference-root runpod-results/runs/paper_hash_five --output-root runs/baselines_hash_knn_rf --n-jobs -1
+python -m malware_detection.baselines.train --model knn --split temporal --n-jobs -1 --output runs/temporal/knn/seed_42
+for seed in 42 43 44 45 46; do
+  python -m malware_detection.baselines.train --model rf --split temporal --seed $seed --n-jobs -1 \
+    --output runs/temporal/rf/seed_$seed
+  python -m malware_detection.pytorch.train --split temporal --seed $seed --device cpu \
+    --output runs/temporal/transformer/seed_$seed
+done
+python scripts/nearest_neighbor_distance.py --output runs/nn_distance
+python scripts/plot_leakage_figures.py
+```
 
 ## Sources and verification
 

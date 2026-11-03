@@ -121,6 +121,29 @@ class BaselinePipelineTests(unittest.TestCase):
                         self.assertIn("refusing to overwrite", rerun.stderr)
                         self.assertEqual(original, (output / "metrics.json").read_bytes())
 
+    def test_knn_temporal_split_cli(self):
+        raw = pd.read_csv(ROOT / "data" / "Malware dataset.csv")
+        hashes = raw.drop_duplicates("hash").groupby("classification").head(3)["hash"]
+        fixture = raw.loc[raw["hash"].isin(hashes)].groupby("hash", sort=False).head(25)
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            csv_path, output = folder / "data.csv", folder / "knn"
+            fixture.to_csv(csv_path, index=False)
+            result = self.run_cli("malware_detection.baselines.train", [
+                "--model", "knn", "--csv", str(csv_path), "--split", "temporal", "--output", str(output)])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            config = json.loads((output / "config.json").read_text())
+            self.assertNotIn("millisecond", config["feature_columns"])
+            metrics = json.loads((output / "metrics.json").read_text())
+            self.assertEqual(metrics["split"], "temporal")
+            split = pd.read_csv(output / "split.csv")
+            # 25 observations per hash: 16 train, 4 validation, 5 test.
+            counts = split.groupby(["hash", "partition"]).size().unstack()
+            self.assertTrue((counts[["train", "validation", "test"]] == [16, 4, 5]).all().all())
+            predictions = pd.read_csv(output / "predictions.csv")
+            self.assertEqual(len(predictions), 30)
+            self.assertTrue(set(predictions.malware_probability) <= {0.0, 1.0})
+
     def test_paired_experiment_cli_and_summary(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
