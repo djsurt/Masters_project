@@ -1,0 +1,82 @@
+# Research log
+
+Running record of what has been done, what was found, and what is open. Newest entries at the bottom of
+each section. Detailed tables and methods live in [REPRODUCTION_RESULTS.md](REPRODUCTION_RESULTS.md);
+this file is the short version for picking the project back up. Agents: read this first and append to it.
+
+## Research question
+
+From the advisor (Prof. Fabio Di Troia, 2026-10-27): *"How much of the reported performance survives
+leakage-free evaluation, and does the architecture matter once it does?"* His suggested experiments were
+(1) a trivial baseline (kNN or RF) under the random split, (2) nearest-neighbour distance from test rows to
+the training set under both splits, (3) a within-ID temporal split. All three are done (2026-11-03).
+
+## Timeline
+
+**Before 2026-11-03.** Reproduced the paper's Transformer in TensorFlow and PyTorch. Row split
+F1 0.99985; hash (program-disjoint) split F1 0.876 ± 0.042 (5 seeds, 20 test programs each). Started a
+separate Android PCB dataset track (`android_baseline/`, LightGBM, 4,222 apps); there, clock-like columns
+turned out to encode collection time and were dropped from the default feature set.
+
+**2026-11-03: advisor's three experiments** (branch `leakage-analysis`, commit `8e6b4b9`).
+- Added `knn` (1-NN lookup) baseline and `--split temporal` (per program: ms 0–639 train, 640–799 val,
+  800–999 test; `millisecond` dropped as a feature).
+- F1 (row / temporal / hash): Transformer 0.9999 / 0.986 / 0.876; RF 1.000 / 0.991 / 0.887;
+  1-NN 0.9998 / 0.981 / 0.773.
+- Row split: 99.9% of test rows have a same-program nearest training row; 50–57% have an exact copy.
+- Conclusions: the row-split score is explained by program overlap (a lookup matches it); temporal split
+  sits near the row-split end; the paper's RF = 0.79 is not reproduced (local RF = 1.0 on row split);
+  RF ≥ Transformer on unseen programs.
+
+**2026-11-04: grouped CV and shortcut analysis** (advisor-suggested follow-up steps 1 and 2).
+- `scripts/grouped_cv.py`: stratified program-disjoint 5-fold CV × 3 repeats, every program tested once
+  per repeat; per-program majority vote; cluster-bootstrap intervals over programs.
+  - Transformer: row F1 0.866 (95% CI 0.78–0.91), 87% of programs correct.
+  - RF: row F1 0.903 (0.82–0.95), 91% of programs. RF > Transformer in 11 of 15 folds (+0.034).
+  - 1-NN: row F1 0.772 (0.71–0.85), 80% of programs.
+  - Single 20-program folds range from F1 0.72 to 1.00, so the earlier 5-seed hash numbers were noisy.
+- `scripts/shortcut_analysis.py`:
+  - 11 of 32 non-time columns are constant across the whole dataset (no information).
+  - `static_prio` alone (depth-3 tree) gets F1 0.884 / 88% of programs, about the full Transformer.
+    It is not a priority: a monotonic counter (13,988–31,855). Malware programs cluster on near-identical
+    values (e.g. four at 22,191, four at 22,225); benign ones are spread out.
+  - Column names look misaligned in general (`prio` ≈ 3.07e9, address-like).
+  - RF ablation by importance: all 0.893 → no static_prio 0.861 → no top-5 0.745, then flat (~1-NN level).
+  - No near-duplicate programs across IDs.
+
+## Current answer to the research question
+
+- Row-split near-perfection is a split artefact: about 12 F1 points of the paper-style score come from
+  program overlap between train and test.
+- About 0.87–0.90 row F1 (87–91% of programs) survives program-disjoint evaluation, with wide intervals
+  (only 100 programs).
+- The architecture does not help: a default RF is at least as good as the Transformer under every split.
+- Caution: much of the surviving score comes from one or a few columns of unknown meaning, which may
+  reflect collection conditions rather than behaviour. "The Transformer learns malware" is not supported;
+  "the data is separable by simple models, largely via one column" is.
+
+## Open questions
+
+- What is `static_prio` really? Could the CSV header be shifted relative to the kernel `task_struct` fields?
+  Check the dataset's Kaggle page / original source for the true column order.
+- Does the Transformer also depend on `static_prio`? (Retrain without it under grouped CV; about 15 CPU minutes.)
+- Are the clustered malware programs variants of one family (APK names in `hash` might help)?
+- Is the 9-program error set (shared by RF and Transformer) explainable, e.g. all benign with low
+  `static_prio`?
+
+## Next steps (proposed, not started)
+
+1. Retrain the Transformer under grouped CV without `static_prio` (and without the top 5) to see whether
+   it degrades like the RF.
+2. Run GB, SVM, CNN, LSTM under grouped CV to complete "does architecture matter" (CNN/LSTM maybe RunPod).
+3. Android PCB dataset: train the Transformer on the same app-disjoint folds as LightGBM
+   (`docs/superpowers/specs/2026-10-24-android-transformer-design.md`). It is the stronger test of
+   whether the architecture helps.
+
+## Where things are
+
+- Results and methods: `docs/REPRODUCTION_RESULTS.md` (sections "Leakage analysis", "Grouped
+  cross-validation", "What the program-disjoint score relies on").
+- Figures: `docs/figures/leakage/`.
+- Run outputs (git-ignored, regenerable with commands in the results doc): `runs/baselines_*_knn_rf`,
+  `runs/temporal/`, `runs/nn_distance/`, `runs/grouped_cv/`, `runs/shortcut/`.

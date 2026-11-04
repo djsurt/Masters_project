@@ -179,6 +179,56 @@ python scripts/nearest_neighbor_distance.py --output runs/nn_distance
 python scripts/plot_leakage_figures.py
 ```
 
+### Grouped cross-validation: every program tested once
+
+The five random hash splits test only 20 programs each, and programs recur across seeds. To obtain one estimate based on all 100 programs, [grouped_cv.py](../scripts/grouped_cv.py) runs a stratified, program-disjoint 5-fold cross-validation, repeated three times with different fold assignments. Each fold tests 10 malware and 10 benign programs; of the remaining 80, 16 are held out for Transformer early stopping and 64 are used for training, the same proportions as the hash split. Each of the 15 folds is trained once per model. Besides row-level F1, each program is scored by majority vote over its 1,000 rows. The 95% intervals come from a cluster bootstrap over the 100 programs of the first repeat, because rows from one program are not independent.
+
+| Model | Pooled row F1 (mean of 3 repeats) | Row F1 95% interval | Programs correct (majority vote) | Programs-correct 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| Transformer (PyTorch) | 0.866 | 0.784–0.911 | 87.3% | 78–91% |
+| Random forest | 0.903 | 0.820–0.948 | 91.0% | 82–95% |
+| 1-NN (lookup only) | 0.772 | 0.706–0.854 | 80.0% | 73–88% |
+
+Per-fold F1 varies from 0.72 to 1.00 for the Transformer and from 0.75 to 1.00 for the random forest, so any single 20-program split is a noisy estimate. On the same folds, the random forest scored higher than the Transformer in 11 of 15 folds (mean paired difference +0.034 F1). The intervals overlap, and folds from different repeats share programs, so this shows no evidence that the Transformer is better rather than establishing that the random forest is. Both models misclassify 9 programs in most repeats, 6 of them the same programs.
+
+### What the program-disjoint score relies on
+
+[shortcut_analysis.py](../scripts/shortcut_analysis.py) uses the first repeat's folds and excludes `millisecond`. Of the remaining 32 columns, **11 take the same value in every row of every program** (`usage_counter`, `hiwater_rss`, `lock`, `signal_nvcsw`, `nr_ptes`, `task_size`, `vm_pgoff`, `policy`, `normal_prio`, `cgtime`, `cached_hole_size`) and carry no information.
+
+| Feature | Program-level AUC strength | Depth-3 tree on this feature alone: row F1 | Programs correct | Random-forest permutation importance (F1 drop) |
+| --- | ---: | ---: | ---: | ---: |
+| `static_prio` | 0.766 | **0.884** | **88%** | 0.091 |
+| `utime` | 0.702 | 0.542 | 63% | 0.034 |
+| `free_area_cache` | 0.669 | 0.608 | 72% | 0.018 |
+| `nvcsw` | 0.704 | 0.690 | 71% | 0.004 |
+| `vm_truncate_count` | 0.708 | 0.669 | 66% | -0.007 |
+
+Rows are the four most important features for the random forest plus `vm_truncate_count`, the next most separable column. AUC strength is max(AUC, 1 − AUC) of the per-program median against the label, computed without training. Full table: `runs/shortcut/features.csv`.
+
+**A single column reproduces the program-disjoint result.** A three-level decision tree using only `static_prio` reaches 0.884 F1 and classifies 88% of unseen programs correctly, about the same as the full Transformer. The column is not a scheduling priority, despite its name: Linux static priorities lie between 100 and 139, whereas these values range from 13,988 to 31,855 and never decrease within a program (true for all 50 malware and 48 of 50 benign programs), which is the behaviour of a counter. Its class separation comes from the malware programs clustering on almost identical values (36 programs have medians between 13,988 and 15,521, and 14 between 22,182 and 23,231, including four programs at 22,191 and four at 22,225), while benign programs are spread from 14,118 to 30,945. Column names in this dataset appear unreliable in general: `prio`, for example, holds address-like values around 3.07 × 10⁹. This analysis cannot determine what the column measures or whether its separation reflects program behaviour or the way the malware and benign samples were collected.
+
+Shared values do not indicate duplicated programs. No program has even 1% of its rows within distance 0.01 of another program's rows, although malware programs are more similar to one another than benign programs are (median distance to the nearest other-program row 0.20 against 0.33).
+
+| Random forest, grouped CV (repeat 0) | Row F1 | Programs correct |
+| --- | ---: | ---: |
+| All 32 non-time features | 0.893 | 90% |
+| Without `static_prio` | 0.861 | 88% |
+| Without the top 2 (`+ utime`) | 0.820 | 85% |
+| Without the top 3 (`+ free_area_cache`) | 0.807 | 83% |
+| Without the top 5 (`+ nvcsw`, `min_flt`) | 0.745 | 75% |
+| Without the top 8 or 12 | 0.765–0.771 | 78% |
+
+Features were removed in order of permutation importance. Removing `static_prio` alone costs only 3 points because the forest compensates with other columns, but after the top five are removed performance falls to the level of 1-NN lookup and does not fall further: the next columns in the ranking have little or no importance, and several are constant.
+
+**Summary of the grouped analysis.** With every program tested once, about 0.87–0.90 row F1 and 87–91% program accuracy survive program-disjoint evaluation, with wide intervals because there are only 100 programs. A default random forest is at least as good as the Transformer. Much of that performance is available from one column of uncertain meaning whose class separation rests on malware programs sharing nearly identical values; without the five most useful columns, a random forest falls to about 0.75–0.77 F1. Whether those columns describe malicious behaviour or collection conditions cannot be settled from this dataset, which is a reason to test on the larger, better-documented Android dataset.
+
+```bash
+python scripts/grouped_cv.py splits --repeats 3 --output runs/grouped_cv
+python scripts/grouped_cv.py run --root runs/grouped_cv --models rf knn transformer
+python scripts/grouped_cv.py summarize --root runs/grouped_cv --models transformer rf knn
+python scripts/shortcut_analysis.py --root runs/grouped_cv --output runs/shortcut
+```
+
 ## Sources and verification
 
 - **Original paper:** Ananbeh, O., and Alnozami, W. (2026). *Transformer-based deep learning framework for malware detection in Linux environments using structured process-level features*. *Journal of Computer Virology and Hacking Techniques*, 22, article 45. DOI: `10.1007/s11416-026-00629-w`. Local source: [AnchorPaper.pdf](../papers/AnchorPaper.pdf), Sections 3–4, Tables 3–5, and Section 6. Tables 4–5 were checked against the rendered PDF page.
