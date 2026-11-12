@@ -10,6 +10,12 @@ proportions as the hash split.
     python scripts/grouped_cv.py run --root runs/grouped_cv --models rf knn transformer
     python scripts/grouped_cv.py summarize --root runs/grouped_cv
 
+Feature ablation on the same folds (models go to a new root; splits are read from the original):
+
+    python scripts/grouped_cv.py run --root runs/grouped_cv_clean --splits runs/grouped_cv/splits \
+        --models rf knn transformer --drop-features static_prio usage_counter ...
+    python scripts/grouped_cv.py summarize --root runs/grouped_cv_clean
+
 Program-level results use a majority vote over all of a program's rows (every row of a test program is
 in the test fold): a program counts as correct when more than half of its rows are classified correctly. Confidence intervals resample whole
 programs (cluster bootstrap), because rows from one program are not independent.
@@ -69,7 +75,14 @@ def cmd_splits(args):
 
 
 def cmd_run(args):
-    for folder in sorted((args.root / "splits").iterdir()):
+    splits = args.splits or args.root / "splits"
+    args.root.mkdir(parents=True, exist_ok=True)
+    settings = args.root / "run_settings.json"
+    current = {"splits": str(splits), "drop_features": sorted(args.drop_features)}
+    if settings.is_file() and json.loads(settings.read_text()) != current:
+        sys.exit(f"{settings} records different splits or dropped features; use a new --root.")
+    settings.write_text(json.dumps(current, indent=2) + "\n")
+    for folder in sorted(splits.iterdir()):
         info = json.loads((folder / "fold.json").read_text())
         for model in args.models:
             output = args.root / "models" / model / folder.name
@@ -80,6 +93,8 @@ def cmd_run(args):
             command = [sys.executable, *COMMANDS[model], "--csv", str(args.csv), "--split", "hash",
                        "--split-file", str(folder / "split.csv"), "--seed", str(info["seed"]),
                        "--output", str(output)]
+            if args.drop_features:
+                command += ["--drop-features", *args.drop_features]
             print(f"{model} {folder.name}", flush=True)
             log = args.root / "logs" / f"{model}_{folder.name}.log"
             log.parent.mkdir(parents=True, exist_ok=True)
@@ -173,13 +188,15 @@ def main(argv=None):
     p = sub.add_parser("run")
     p.add_argument("--root", type=Path, required=True)
     p.add_argument("--models", nargs="+", choices=list(COMMANDS), required=True)
+    p.add_argument("--splits", type=Path, help="Folder of fold splits (default: ROOT/splits).")
+    p.add_argument("--drop-features", nargs="+", default=[], metavar="NAME")
     p = sub.add_parser("summarize")
     p.add_argument("--root", type=Path, required=True)
     p.add_argument("--models", nargs="+", default=list(COMMANDS))
     p.add_argument("--draws", type=int, default=2000)
     args = parser.parse_args(argv)
     args.csv = args.csv.resolve()
-    for name in ("root", "output"):
+    for name in ("root", "output", "splits"):
         if getattr(args, name, None) is not None:
             setattr(args, name, getattr(args, name).resolve())
     {"splits": cmd_splits, "run": cmd_run, "summarize": cmd_summarize}[args.command](args)

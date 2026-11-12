@@ -15,8 +15,11 @@ open questions, and next steps. Update it whenever you run an experiment or reac
   One label per program, 50 malware / 50 benign. Rows within a program are a time series, highly correlated.
 - Rows of the same program are near-duplicates, so any split that puts one program in both train and test
   leaks. The program is the real unit of evaluation.
-- Column names look unreliable: `static_prio` is a monotonic counter (14k–31k), `prio` is address-like
-  (~3.07e9). 11 of 32 non-time columns are constant across all programs. Do not interpret features by name.
+- Column names do not match the values (see `scripts/column_audit.py`). `static_prio` is a monotonic counter
+  (14k–31k). The real priorities (112/114/120) sit in `shared_vm` = `end_data` = `maj_flt`. `lock` = 0xBF000000
+  (32-bit ARM TASK_SIZE). 11 of 32 non-time columns are constant. Do not interpret features by name.
+- Counter-like columns (`static_prio`, `nvcsw`, `utime`, `vm_truncate_count`, `map_count`, ...) rise together
+  across programs and order the classes into batches. They most likely encode recording order, not behaviour.
 
 ## Code map
 - `malware_detection/pytorch/data.py` `prepare_data`: shared by the PyTorch Transformer and all baselines.

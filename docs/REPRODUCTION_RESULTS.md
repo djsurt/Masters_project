@@ -229,6 +229,49 @@ python scripts/grouped_cv.py summarize --root runs/grouped_cv --models transform
 python scripts/shortcut_analysis.py --root runs/grouped_cv --output runs/shortcut
 ```
 
+### What the columns contain
+
+Linux keeps `prio`, `static_prio` and `normal_prio` between 100 and 139 (120 by default), and they do not drift on their own. [column_audit.py](../scripts/column_audit.py) checks how every column actually behaves; it trains nothing. Full table: `runs/column_audit/columns.csv`.
+
+**The header does not describe the values.**
+- `static_prio` ranges from 13,988 to 31,855 and only steps upward within a program (98 of 100 programs), which is how a counter behaves (Figure 6).
+- The genuine priority values 112, 114 and 120 (nice −8, −6 and 0) appear only in `shared_vm`, `end_data` and `maj_flt`, which are identical to one another in every row. They are plausibly the real `prio`/`static_prio`/`normal_prio`, but they are not adjacent in the header, so no constant shift of column names explains the data.
+- `lock` is exactly `0xBF000000` in every row, which is `TASK_SIZE` on a 32-bit ARM kernel with the default 3G/1G split. The column named `task_size` is always 0.
+- `prio` holds page-aligned values from `0xB6F02000` to `0xB6FFE000`, typical of user-space memory-map addresses on 32-bit ARM, and is constant within each program.
+- Two groups of columns are identical row for row: the 11 constant columns, and `shared_vm` = `end_data` = `maj_flt`.
+- Together these suggest the data came from a 32-bit ARM (Android) kernel. The column names cannot be used to interpret features.
+
+**The strongest columns behave like recording-order counters.**
+- Across programs, the first values of `static_prio`, `nvcsw`, `vm_truncate_count`, `map_count`, `exec_vm` and `utime` rise together, with Spearman correlation 0.65–0.89 against `static_prio` (Figure 7). Columns with different meanings would not move in lockstep across unrelated programs. Counters that keep growing while programs are recorded one after another would.
+- Sorted by first `static_prio` value, the 100 programs' labels form **18 runs**. Random orders of 50 + 50 labels average 51 runs; the fewest in 20,000 random permutations was 33 (p < 0.0001).
+- The 15 programs with the lowest values are all malware. Malware also forms a tight block at 20,853–22,281, where 13 of the 14 programs are malware.
+- The priority value 112 occurs in 10 malware programs and no benign program.
+- This pattern fits malware and benign samples recorded in separate batches, with the classifier partly learning when a sample was recorded. Without collection logs it remains a strong indication, not a proof.
+
+![static_prio over time, by class](figures/leakage/figure_6_static_prio_over_time.png)
+
+![First static_prio against first nvcsw, by class](figures/leakage/figure_7_counter_columns.png)
+
+**Grouped CV without `static_prio` and the 11 constant columns** (20 features, same 15 folds as above):
+
+| Model | Pooled row F1 (all 32 → 20 features) | Row F1 95% interval (20) | Programs correct (32 → 20) | Programs-correct 95% interval (20) | Folds where F1 fell |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Transformer (PyTorch) | 0.866 → 0.837 | 0.746–0.887 | 87.3% → 83.3% | 75–90% | 9 of 15 |
+| Random forest | 0.903 → 0.871 | 0.767–0.909 | 91.0% → 88.3% | 78–91% | 12 of 15 |
+| 1-NN (lookup only) | 0.772 → 0.737 | 0.664–0.826 | 80.0% → 74.3% | 68–84% | 14 of 15 |
+
+- F1 falls by about 3 points for every model, not a large drop. The constant columns carry nothing, so the loss comes from `static_prio`.
+- The random forest still beats the Transformer, in 10 of 15 folds (+0.030 mean paired F1).
+- The small drop does not show that the remaining signal is behavioural. Removing `static_prio` leaves the other counter-like columns, which carry the same recording-order information. Testing that requires removing the whole correlated group.
+
+```bash
+python scripts/column_audit.py --output runs/column_audit --figures docs/figures/leakage
+python scripts/grouped_cv.py run --root runs/grouped_cv_clean --splits runs/grouped_cv/splits \
+    --models rf knn transformer --drop-features static_prio usage_counter normal_prio policy \
+    vm_pgoff task_size cached_hole_size hiwater_rss nr_ptes cgtime signal_nvcsw lock
+python scripts/grouped_cv.py summarize --root runs/grouped_cv_clean --models transformer rf knn
+```
+
 ## Sources and verification
 
 - **Original paper:** Ananbeh, O., and Alnozami, W. (2026). *Transformer-based deep learning framework for malware detection in Linux environments using structured process-level features*. *Journal of Computer Virology and Hacking Techniques*, 22, article 45. DOI: `10.1007/s11416-026-00629-w`. Local source: [AnchorPaper.pdf](../papers/AnchorPaper.pdf), Sections 3–4, Tables 3–5, and Section 6. Tables 4–5 were checked against the rendered PDF page.

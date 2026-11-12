@@ -44,6 +44,57 @@ turned out to encode collection time and were dropped from the default feature s
   - RF ablation by importance: all 0.893 → no static_prio 0.861 → no top-5 0.745, then flat (~1-NN level).
   - No near-duplicate programs across IDs.
 
+**2026-11-07: advisor feedback on the leakage results.** He considers the leakage part done. The two
+open questions are now: is the surviving signal real, and does the architecture claim hold on a fairer test?
+His requests:
+1. Rerun the ID-disjoint CV with `static_prio` and the 11 constant columns removed, to test whether the
+   surviving score is a collection artefact.
+2. Find out what `static_prio` really is. In Linux it is 100–139 (default 120) and does not drift.
+   - Plot it against time step for benign and malware programs separately.
+   - Check whether it groups by recording session.
+   - Compare the suspicious columns with the kernel `task_struct` field order to test for a header offset.
+3. Tune the Transformer and RF with the same budget inside the ID-disjoint folds. The paper's Transformer
+   sees one row at a time, so it cannot use the time sequence. A windowed model (consecutive time steps per
+   program) would be a fairer test of attention.
+4. Report program-level results: malware and benign counts, and per-program accuracy with CIs. Note that
+   the intervals are wide with 100 programs.
+5. Make Android the main testbed.
+   - Check for near-duplicate or repackaged apps (same package prefix or family) across the split.
+   - Use a family-disjoint split; get family labels with AVClass if they are missing.
+   - Use a temporal split if dates exist.
+6. On Android, run the same diagnostics: trivial baselines, NN distances and single-feature shallow trees.
+   Then compare Transformer, RF and LightGBM on a learning curve over the number of training apps.
+7. Start drafting the write-up around one table: each model × random / temporal / ID-disjoint split.
+8. Do not try to reproduce the paper's RF = 0.79; just mention the discrepancy.
+
+**2026-11-12: advisor step 1 (column audit and cleaned-feature CV).**
+- Code changes:
+  - `--drop-features` added to both training CLIs and `grouped_cv.py run`.
+  - `grouped_cv.py run --splits` reuses another root's folds.
+- `scripts/column_audit.py` (no training) → `runs/column_audit/`, plus figures 6–7.
+- Header does not match the values:
+  - Real priority values (112/114/120) sit in `shared_vm` = `end_data` = `maj_flt`, which are identical.
+  - `lock` = `0xBF000000` (32-bit ARM `TASK_SIZE`); `task_size` = 0.
+  - `prio` holds ARM user-space addresses.
+  - No constant shift explains the header. The source is likely an Android (32-bit ARM) kernel.
+- Recording-order evidence:
+  - The first values of `static_prio`, `nvcsw`, `vm_truncate_count`, `map_count`, `exec_vm` and `utime` co-rise across programs (Spearman 0.65–0.89).
+  - Sorted by `static_prio`, the labels form 18 runs (random: ~51, minimum 33 in 20k permutations).
+  - Malware sits in blocks. Priority 112 appears only in malware (10 programs).
+  - This suggests the classes were recorded in separate batches.
+- Grouped CV without `static_prio` and the 11 constant columns (20 features), `runs/grouped_cv_clean/`:
+
+  | Model | Row F1 | Programs correct |
+  | --- | --- | --- |
+  | Transformer | 0.866 → 0.837 | 87 → 83% |
+  | RF | 0.903 → 0.871 | 91 → 88% |
+  | 1-NN | 0.772 → 0.737 | 80 → 74% |
+
+  RF > Transformer in 10/15 folds. Only a ~3-point drop, because the other counter-like columns still
+  carry recording order.
+- Not yet run: dropping the whole correlated counter group (`static_prio`, `nvcsw`, `utime`,
+  `vm_truncate_count`, `map_count`, `exec_vm`) to see what survives.
+
 ## Current answer to the research question
 
 - Row-split near-perfection is a split artefact: about 12 F1 points of the paper-style score come from

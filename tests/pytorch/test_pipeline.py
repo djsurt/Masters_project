@@ -118,6 +118,15 @@ class TorchPipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "enough observations"):
                 prepare_data(csv_path, "temporal")
 
+    def test_drop_features_removes_columns_and_rejects_unknown(self):
+        csv_path = ROOT / "data" / "Malware dataset.csv"
+        parts, _, features = prepare_data(csv_path, "hash", drop_features=["static_prio", "lock"])
+        self.assertEqual(len(features), 31)
+        self.assertNotIn("static_prio", features)
+        self.assertEqual(parts["train"]["x"].shape[1], 31)
+        with self.assertRaisesRegex(ValueError, "unknown features"):
+            prepare_data(csv_path, "hash", drop_features=["not_a_column"])
+
     def test_cli_training_and_evaluation(self):
         # Small real-data subset exercises the complete CLI without a full run.
         raw = pd.read_csv(ROOT / "data" / "Malware dataset.csv")
