@@ -92,8 +92,18 @@ His requests:
 
   RF > Transformer in 10/15 folds. Only a ~3-point drop, because the other counter-like columns still
   carry recording order.
-- Not yet run: dropping the whole correlated counter group (`static_prio`, `nvcsw`, `utime`,
-  `vm_truncate_count`, `map_count`, `exec_vm`) to see what survives.
+- Also dropped the whole counter group (`nvcsw`, `utime`, `vm_truncate_count`, `map_count`, `exec_vm`;
+  15 features + ms), `runs/grouped_cv_no_counters/`:
+
+  | Model | Row F1 | Programs correct |
+  | --- | --- | --- |
+  | Transformer | 0.837 → 0.671 | 83 → 69% |
+  | RF | 0.871 → 0.727 | 88 → 76% |
+  | 1-NN | 0.737 → 0.644 | 74 → 70% |
+
+  - F1 fell in all 15 folds. RF > Transformer in 12/15 folds (+0.062).
+  - Most of the surviving score depends on recording-order-like columns.
+  - Caveats: no random-drop control has been run, and `shared_vm` (value 112 is malware-only) remains.
 
 ## Current answer to the research question
 
@@ -105,6 +115,9 @@ His requests:
 - Caution: much of the surviving score comes from one or a few columns of unknown meaning, which may
   reflect collection conditions rather than behaviour. "The Transformer learns malware" is not supported;
   "the data is separable by simple models, largely via one column" is.
+- Update 2026-11-12:
+  - Those columns behave like recording-order counters, and the classes look recorded in batches.
+  - Without the counter group, unseen-program accuracy falls to 69% (Transformer) and 76% (RF).
 
 ## Open questions
 

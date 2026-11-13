@@ -264,12 +264,32 @@ Linux keeps `prio`, `static_prio` and `normal_prio` between 100 and 139 (120 by 
 - The random forest still beats the Transformer, in 10 of 15 folds (+0.030 mean paired F1).
 - The small drop does not show that the remaining signal is behavioural. Removing `static_prio` leaves the other counter-like columns, which carry the same recording-order information. Testing that requires removing the whole correlated group.
 
+**Grouped CV without the whole counter group.** Starting from the 20 features above, also drop the five other columns whose first values rise with `static_prio` (`nvcsw`, `utime`, `vm_truncate_count`, `map_count`, `exec_vm`). This leaves 15 features plus `millisecond`, on the same 15 folds.
+
+| Model | Pooled row F1 (32 → 20 → 15) | Row F1 95% interval (15) | Programs correct (32 → 20 → 15) | Programs-correct 95% interval (15) | Per-fold F1 range (15) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Transformer (PyTorch) | 0.866 → 0.837 → **0.671** | 0.596–0.778 | 87% → 83% → **69%** | 60–78% | 0.38–0.76 |
+| Random forest | 0.903 → 0.871 → **0.727** | 0.609–0.800 | 91% → 88% → **76%** | 66–83% | 0.65–0.86 |
+| 1-NN (lookup only) | 0.772 → 0.737 → **0.644** | 0.540–0.723 | 80% → 74% → **70%** | 64–81% | 0.37–0.73 |
+
+- Removing the counter group costs far more than removing `static_prio` alone: 14 F1 points for the random forest and 17 for the Transformer. F1 fell in all 15 folds for every model.
+- About 69–76% of unseen programs are still classified correctly, above the 50% of guessing, with wide intervals.
+- The random forest beats the Transformer in 12 of 15 folds (+0.062 mean paired F1). The gap widens once the counters are gone.
+- Interpretation: most of the program-disjoint score depends on columns that behave like recording-order counters. The columns may also reflect real activity, so this shows the score cannot be separated from recording order, not that it is purely an artefact.
+- No control was run. Removing any five informative columns would cost something, and that size of drop has not been measured.
+- The remaining features still include `shared_vm`/`end_data`/`maj_flt`, whose value 112 occurs only in malware, so some batch information may survive.
+
 ```bash
 python scripts/column_audit.py --output runs/column_audit --figures docs/figures/leakage
 python scripts/grouped_cv.py run --root runs/grouped_cv_clean --splits runs/grouped_cv/splits \
     --models rf knn transformer --drop-features static_prio usage_counter normal_prio policy \
     vm_pgoff task_size cached_hole_size hiwater_rss nr_ptes cgtime signal_nvcsw lock
 python scripts/grouped_cv.py summarize --root runs/grouped_cv_clean --models transformer rf knn
+python scripts/grouped_cv.py run --root runs/grouped_cv_no_counters --splits runs/grouped_cv/splits \
+    --models rf knn transformer --drop-features static_prio usage_counter normal_prio policy \
+    vm_pgoff task_size cached_hole_size hiwater_rss nr_ptes cgtime signal_nvcsw lock \
+    nvcsw utime vm_truncate_count map_count exec_vm
+python scripts/grouped_cv.py summarize --root runs/grouped_cv_no_counters --models transformer rf knn
 ```
 
 ## Sources and verification
