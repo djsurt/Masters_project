@@ -105,6 +105,26 @@ His requests:
   - Most of the surviving score depends on recording-order-like columns.
   - Caveats: no random-drop control has been run, and `shared_vm` (value 112 is malware-only) remains.
 
+**2026-11-13: Android leakage audit** (`android_baseline/scripts/09_leakage_audit.py` → `android_baseline/out/leakage_audit/`, no training).
+- Identifiers: `app_id` is the package name. `group_key` hashes the recording CSV, not the APK. The zips' `*_apk_list.txt` hold only CSV names.
+  - No APK hashes, family labels or collection dates, so AVClass and a temporal split are not possible from the dataset alone.
+  - Possible route: look up package names in AndroZoo (needs an API key) to get APK SHA-256s, then run AVClass.
+- Package prefixes (first two components): 193 groups with 2+ apps, covering 632 apps.
+  - Clear malware families: `com.android.app2533xx` (37), `com.iapp` (24), `xsld.mbb` (21), `twz.yygame` (19), `psg.nll` (11), `com.qq` (10). Each is spread over 4–5 folds.
+  - Apps with a same-prefix sibling in training are *not* classified better: malware 96.5% vs 97.5% without, benign 98.0% vs 97.5%.
+  - Most malware has random package names, so prefixes cannot reveal most family relations.
+- Recording clock: every app's recording starts 30–48 s after boot (PIDs ~4.5k–5k), so the device was reset per app. There is no cross-app session clock as on Kaggle.
+  - Uptime at first sample differs by class: median 33 s benign vs 37 s malware, AUC strength 0.82. The collection procedure differed systematically between classes.
+  - The clock columns are already excluded from the default 92-feature set.
+  - The apk-list order is unrelated to uptime (Spearman about 0.03), so it is not recording order.
+
+**2026-11-15: Android prefix-disjoint split** (`android_baseline/scripts/10_prefix_split.py`).
+- LightGBM, 92 features, apps sharing a package prefix kept together (3,782 units):
+  - F1 0.9672 ± 0.0038 vs 0.9681 ± 0.0032 app-disjoint;
+  - app vote 97.3% vs 97.5%.
+- No measurable sibling leakage for name-visible families. Families like `xsld.mbb` are still 100% correct with no sibling in training.
+- Random-named families remain untested; that needs APK hashes and AVClass.
+
 ## Current answer to the research question
 
 - Row-split near-perfection is a split artefact: about 12 F1 points of the paper-style score come from

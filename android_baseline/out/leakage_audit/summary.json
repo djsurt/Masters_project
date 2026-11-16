@@ -1,0 +1,67 @@
+{
+  "apps": 4222,
+  "prefix_groups_with_2plus_apps": 193,
+  "apps_in_such_groups": 632,
+  "single_label_malware_groups_5plus": [
+    "com.android",
+    "com.iapp",
+    "xsld.mbb",
+    "twz.yygame",
+    "psg.nll",
+    "com.qq",
+    "clbhgj.wadda",
+    "s.qq"
+  ],
+  "sibling_effect": {
+    "benign|False": {
+      "apps": 1303,
+      "vote_accuracy": 0.9747,
+      "row_accuracy": 0.956
+    },
+    "benign|True": {
+      "apps": 305,
+      "vote_accuracy": 0.9803,
+      "row_accuracy": 0.965
+    },
+    "malware|False": {
+      "apps": 2357,
+      "vote_accuracy": 0.9754,
+      "row_accuracy": 0.9633
+    },
+    "malware|True": {
+      "apps": 257,
+      "vote_accuracy": 0.965,
+      "row_accuracy": 0.9566
+    }
+  },
+  "first_uptime_s_quantiles": {
+    "benign": {
+      "0.05": 29.9,
+      "0.5": 33.1,
+      "0.95": 43.9
+    },
+    "malware": {
+      "0.05": 36.0,
+      "0.5": 37.0,
+      "0.95": 47.7
+    }
+  },
+  "first_uptime_label_auc_strength": 0.8208019057352869,
+  "min_pid_quantiles": {
+    "benign": {
+      "0.05": 4491.0,
+      "0.5": 4612.0,
+      "0.95": 4785.65
+    },
+    "malware": {
+      "0.05": 4507.0,
+      "0.5": 4664.0,
+      "0.95": 4754.0
+    }
+  },
+  "min_pid_label_auc_strength": 0.7315455050683841,
+  "spearman_list_position_vs_first_uptime": {
+    "benign": 0.029810647182044445,
+    "malware": -0.051733719058995015
+  }
+}

@@ -67,3 +67,24 @@ The grouped numbers match the variant-2 ablation exactly, so the default pipelin
 ## What is (not) in git
 Committed: scripts, config, this README, and small result files (metrics, importances, fold app lists, `apps.csv`, `exclusions.csv`, `clock_profile.csv`, `ablation/misclassified_v2.csv`, `sample_row_ids.csv.gz`: one line per app, `app_id,row_idx_list` with space-separated 0-based CSV data-line indices; the row ID is `app_id:row_idx`).
 Not committed (regenerate or fetch separately): `out/parquet/` (run `01_convert.py full`), `out/cache/`, `out/manifest/` (written by `01_convert.py`), all `out/**/*.parquet` (sample row IDs as Parquet from `03_sample.py`, and predictions from `04_train.py`/`06_ablation.py`/`07_subsets.py`), and `out/*.log`. The raw zips in `android_documented_dataset/` are git-ignored at the repo root.
+
+## Leakage audit (`scripts/09_leakage_audit.py` -> `out/leakage_audit/`, no training)
+- **Identifiers.** `app_id` is the package name. `group_key` hashes the recording CSV, not the APK. There are no APK hashes, family labels or dates in the release.
+- **Package-prefix groups.** 193 prefixes (first two components) have 2+ apps, covering 632 apps.
+  - Malware-only families such as `com.android.app2533xx` (37), `com.iapp` (24), `xsld.mbb` (21) and `twz.yygame` (19) span all folds.
+  - Apps with a same-prefix sibling in training are not classified better: malware vote accuracy 0.965 vs 0.975, benign 0.980 vs 0.975.
+- **Recording clock.** Recordings start 30–48 s after boot (PIDs ~4.5k–5k), so the device was reset per app and there is no cross-app clock.
+  - Malware starts about 4 s later than benign (medians 37 vs 33 s; AUC 0.82). The clock columns are excluded from the default features.
+
+## Prefix-disjoint split (`scripts/10_prefix_split.py` -> `out/prefix_split/`)
+This uses the same 92 features, LightGBM settings and fold procedure as the default grouped split. Apps sharing a two-part package prefix (632 apps in 193 prefixes; label ignored) are always kept on the same side, for both the test and the early-stopping validation split. That gives 3,782 grouping units.
+
+| Split | Record F1 | Balanced acc. | App vote acc. (benign / malware) |
+|---|---:|---:|---:|
+| App-disjoint (default) | 0.9681 +/- 0.0032 | 0.9612 | 0.9749 (0.976 / 0.974) |
+| Prefix-disjoint | 0.9672 +/- 0.0038 | 0.9603 | 0.9728 (0.973 / 0.973) |
+
+- The difference is within fold-to-fold variation. The fold assignments also differ, so differences of ~0.001 are noise.
+- Apps in shared-prefix groups lose under a point: benign 0.977 -> 0.969, malware 0.965 -> 0.961. `com.android.app*` drops most, 0.92 -> 0.86.
+- `xsld.mbb`, `twz.yygame`, `psg.nll` and `com.qq` stay at 100% with no sibling in training.
+- Conclusion: same-prefix variants do not inflate the app-disjoint score. This covers only families with recognisable package names; most malware has random names.
