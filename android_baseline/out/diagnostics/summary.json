@@ -1,0 +1,39 @@
+{
+  "rows_per_app": 60,
+  "subsample_rows": 253320,
+  "features": 92,
+  "row": {
+    "knn": {
+      "row_f1": 0.9309784930921521,
+      "row_balanced_accuracy": 0.9064747989204703,
+      "app_vote_accuracy": 0.9985788725722407,
+      "app_vote_accuracy_benign": 0.9975124378109452,
+      "app_vote_accuracy_malware": 0.9992348890589136,
+      "apps": 4222
+    },
+    "distance": {
+      "median": 0.059269171208143234,
+      "p90": 0.16697726696729662,
+      "share_exact_copy": 7.895152376440865e-06,
+      "share_within_0.01": 0.1758487288804674,
+      "share_nearest_from_same_app": 0.47591583767566714
+    }
+  },
+  "app": {
+    "knn": {
+      "row_f1": 0.8761938202247191,
+      "row_balanced_accuracy": 0.8380720449334557,
+      "app_vote_accuracy": 0.9223117006158219,
+      "app_vote_accuracy_benign": 0.9135572139303483,
+      "app_vote_accuracy_malware": 0.9276970160673298,
+      "apps": 4222
+    },
+    "distance": {
+      "median": 0.10759783908724785,
+      "p90": 0.2325396716594696,
+      "share_exact_copy": 0.0,
+      "share_within_0.01": 0.0039436286120322125,
+      "share_nearest_from_same_app": 0.0
+    }
+  }
+}

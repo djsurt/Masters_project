@@ -88,3 +88,28 @@ This uses the same 92 features, LightGBM settings and fold procedure as the defa
 - Apps in shared-prefix groups lose under a point: benign 0.977 -> 0.969, malware 0.965 -> 0.961. `com.android.app*` drops most, 0.92 -> 0.86.
 - `xsld.mbb`, `twz.yygame`, `psg.nll` and `com.qq` stay at 100% with no sibling in training.
 - Conclusion: same-prefix variants do not inflate the app-disjoint score. This covers only families with recognisable package names; most malware has random names.
+
+## Kaggle-style diagnostics (`scripts/11_diagnostics.py` -> `out/diagnostics/`)
+- **Setup.**
+  - Data: 60 rows per app (253,320 rows, 4,222 apps) and the default 92 features, Min-Max scaled on each training fold, Euclidean distance.
+  - Row split: each app's rows are spread over 5 folds.
+  - App split: the default app-disjoint folds.
+  - Both splits train on about 203k rows.
+
+| | Row split | App-disjoint split |
+|---|---:|---:|
+| 1-NN row F1 / balanced acc. | 0.931 / 0.906 | 0.876 / 0.838 |
+| 1-NN app vote acc. (benign / malware) | 0.999 (0.998 / 0.999) | 0.922 (0.914 / 0.928) |
+| Median distance to nearest training row | 0.059 | 0.108 |
+| Test rows with an exact copy in training | 0.0008% | 0% |
+| Test rows within 0.01 of a training row | 17.6% | 0.4% |
+| Nearest training row from the same app | 47.6% | 0% |
+| LightGBM (full sample) record F1 / app vote, for reference | 0.998 / 1.000 | 0.968 / 0.975 |
+
+- **Row split.** A lookup classifies 99.9% of apps correctly. Only about half of test rows find their nearest neighbour in the same app, and almost none are exact copies, because rows within an app vary across threads and processes.
+- **App split.** 1-NN still gets 92% of unseen apps right, 5 points below LightGBM. On Kaggle the gap was 11 points (80% vs 91%).
+- **Single features** (depth-3 tree, app split; full table `out/diagnostics/single_feature.csv`):
+  - The best single features are memory-layout and size columns: `mm_struct_hiwater_rss` 88.5% of apps (app-median AUC 0.92), `highest_vm_end` 88.0%, `locked_vm` 86.8%, `task_size` 82.0%.
+  - These values are not what the names say. For example, `mm_struct_task_size` holds small integers such as 0x57f, so the Android header is unreliable too.
+  - Behavioural counters alone (oublock, min_flt, utime, nvcsw) reach 73–76%, with high benign accuracy and low malware accuracy.
+  - As on Kaggle, a single column gets close to the full model (88.5% vs 97.5%), but here it is a memory column, not a recording-order clock.
