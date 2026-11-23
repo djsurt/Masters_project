@@ -125,6 +125,28 @@ His requests:
 - No measurable sibling leakage for name-visible families. Families like `xsld.mbb` are still 100% correct with no sibling in training.
 - Random-named families remain untested; that needs APK hashes and AVClass.
 
+**2026-11-16: Android Kaggle-style diagnostics** (`android_baseline/scripts/11_diagnostics.py`; 60 rows/app, 92 features).
+- 1-NN app vote accuracy: 99.9% on the row split vs 92.2% app-disjoint. LightGBM gets 100% vs 97.5%.
+- Nearest training row from the same app: 47.6% on the row split, but exact copies are about 0% (Kaggle had 50–57%).
+- The best single feature (`mm_struct_hiwater_rss`, depth-3 tree) gets 88.5% of unseen apps right.
+  - The top singles are memory-layout and size columns.
+  - Header names are unreliable on Android too (e.g. `task_size` holds small integers).
+
+**2026-11-22: all paper baselines under every split** (for the progress report; malware = positive).
+- Ran GB, SVM, 1D-CNN and LSTM (paper defaults, CPU) on the same splits as the Transformer/RF/1-NN:
+  `runs/baselines_row_paper_models`, `runs/baselines_hash_paper_models` (5 seeds each, reusing the
+  `runpod-results/runs/paper_*_five` splits), and the 15 grouped-CV folds in `runs/grouped_cv`.
+- `grouped_cv.py summarize` now also reports pooled accuracy, precision and recall; `svm`, `cnn`, `lstm` added to `run`.
+- Row-split F1 (paper value in brackets): GB 0.9994 (0.77), SVM 0.985 (0.75), CNN 0.9998 (0.90),
+  LSTM 0.998 (0.93). The paper's baseline numbers are not reproduced; every baseline is near-perfect on the row split.
+- Grouped CV, pooled row F1 / programs correct: RF 0.903 / 91%, GB 0.896 / 90%, Transformer 0.866 / 87%,
+  CNN 0.864 / 88%, SVM 0.839 / 85%, 1-NN 0.772 / 80%, LSTM 0.723 / 75%.
+  Fold wins against the Transformer: GB 12/15, RF 11/15, CNN 9/15, SVM 4/15, LSTM 1/15.
+- LSTM is the least stable model (fold F1 SD 0.11). Its weak score may reflect the paper's untuned setup
+  (row read as a 33-step sequence) rather than the architecture as such.
+- Android LightGBM (92 features, 5 folds) precision/recall now computed: app-disjoint per row
+  acc 0.962, prec 0.972, rec 0.965, F1 0.968; per app (vote) acc 0.975, prec 0.985, rec 0.974, F1 0.980.
+
 ## Current answer to the research question
 
 - Row-split near-perfection is a split artefact: about 12 F1 points of the paper-style score come from

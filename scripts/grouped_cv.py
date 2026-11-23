@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import f1_score
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 from sklearn.model_selection import StratifiedGroupKFold, train_test_split
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +38,9 @@ COMMANDS = {
     "rf": ["-m", "malware_detection.baselines.train", "--model", "rf", "--n-jobs", "-1"],
     "knn": ["-m", "malware_detection.baselines.train", "--model", "knn", "--n-jobs", "-1"],
     "gb": ["-m", "malware_detection.baselines.train", "--model", "gb"],
+    "svm": ["-m", "malware_detection.baselines.train", "--model", "svm"],
+    "cnn": ["-m", "malware_detection.baselines.train", "--model", "cnn", "--device", "cpu"],
+    "lstm": ["-m", "malware_detection.baselines.train", "--model", "lstm", "--device", "cpu"],
     "transformer": ["-m", "malware_detection.pytorch.train", "--device", "cpu"],
 }
 
@@ -144,6 +147,10 @@ def load_predictions(root, model):
 def summarize_model(predictions, draws):
     repeats = sorted(predictions.repeat.unique())
     row_f1 = [f1_score(g.label, g.prediction) for _, g in predictions.groupby("repeat")]
+    # Pooled over all test rows of a repeat (malware = positive), then averaged over repeats.
+    pooled = {name: float(np.mean([metric(g.label, g.prediction) for _, g in predictions.groupby("repeat")]))
+              for name, metric in (("accuracy", accuracy_score), ("precision", precision_score),
+                                   ("recall", recall_score))}
     fold_f1 = [f1_score(g.label, g.prediction) for _, g in predictions.groupby(["repeat", "fold"])]
     per_repeat = [program_table(g) for _, g in predictions.groupby("repeat")]
     majority = [t.majority_correct.mean() for t in per_repeat]
@@ -152,6 +159,7 @@ def summarize_model(predictions, draws):
     return {
         "repeats": len(repeats), "runs": int(predictions.groupby(["repeat", "fold"]).ngroups),
         "pooled_row_f1_mean_over_repeats": float(np.mean(row_f1)), "pooled_row_f1_per_repeat": row_f1,
+        **{f"pooled_row_{name}_mean_over_repeats": value for name, value in pooled.items()},
         "fold_row_f1_mean": float(np.mean(fold_f1)), "fold_row_f1_sd": float(np.std(fold_f1, ddof=1)),
         "fold_row_f1_min": float(np.min(fold_f1)), "fold_row_f1_max": float(np.max(fold_f1)),
         "program_majority_accuracy_mean_over_repeats": float(np.mean(majority)),
