@@ -113,3 +113,37 @@ This uses the same 92 features, LightGBM settings and fold procedure as the defa
   - These values are not what the names say. For example, `mm_struct_task_size` holds small integers such as 0x57f, so the Android header is unreliable too.
   - Behavioural counters alone (oublock, min_flt, utime, nvcsw) reach 73–76%, with high benign accuracy and low malware accuracy.
   - As on Kaggle, a single column gets close to the full model (88.5% vs 97.5%), but here it is a memory column, not a recording-order clock.
+
+## Transformer vs trees on the same folds (`scripts/12_transformer.py` -> `out/transformer/K200/`, 2026-11-29)
+- **Setup.**
+  - The paper's Transformer (92 feature tokens, width 32, 2 blocks, 8 heads; Adam 1e-3, batch 64, ≤ 20 epochs, patience 3, class-weighted BCE), LightGBM (`04_train.py` settings) and RF (100 trees, balanced class weights).
+  - All three use LightGBM's exact folds and inner validation split.
+  - Training and validation rows are capped at 200 per app (844,393 rows); test rows are the full fold (about 1.6M rows, about 845 apps).
+  - Learning curve: nested, label-stratified subsets of 250 / 500 / 1,000 / 2,000 / all (about 3,000) training apps.
+  - 90 runs on a RunPod RTX 3090. Design: `docs/superpowers/specs/2026-10-24-android-transformer-design.md`.
+- **Results** (mean over 5 folds; app = majority vote; 4,222 apps, each tested once):
+
+| Model | Row split: row F1 / app acc. | App-disjoint: row F1 | App F1 | App acc. |
+|---|---:|---:|---:|---:|
+| LightGBM | 0.998 / 1.000 | 0.966 ± 0.005 | 0.978 | 0.972 |
+| RF | — | 0.964 ± 0.005 | 0.975 | 0.970 |
+| Transformer, signed-log scaling | — | 0.956 ± 0.002 | 0.974 | 0.968 |
+| Transformer, Min-Max (paper) | 0.977 / 0.994 | 0.953 ± 0.005 | 0.972 | 0.966 |
+
+| Training apps | 250 | 500 | 1,000 | 2,000 | all |
+|---|---:|---:|---:|---:|---:|
+| LightGBM row F1 / app acc. | 0.932 / 0.933 | 0.950 / 0.955 | 0.955 / 0.961 | 0.964 / 0.969 | 0.966 / 0.972 |
+| RF | 0.929 / 0.925 | 0.943 / 0.947 | 0.953 / 0.957 | 0.960 / 0.965 | 0.964 / 0.970 |
+| Transformer (Min-Max) | 0.928 / 0.942 | 0.936 / 0.949 | 0.946 / 0.961 | 0.952 / 0.965 | 0.953 / 0.966 |
+
+- **Paired comparisons** (`scripts/13_compare.py`; app-level 95% intervals from a paired bootstrap over apps, which covers app sampling only, not training seed):
+  - LightGBM beats the Transformer on row F1 in 5 of 5 folds (by 0.5–1.6 points). At the app level the gap shrinks: +0.45 points app accuracy over the log Transformer (CI −0.02 to +0.92; 63 vs 44 apps that only one model gets right) and +0.66 over the Min-Max one (CI +0.24 to +1.11).
+  - RF vs the log Transformer: +0.19 points (CI −0.28 to +0.66), no detectable difference. LightGBM vs RF: +0.26 (CI −0.09 to +0.66).
+  - Log vs Min-Max scaling: +0.21 points (CI −0.31 to +0.73), no detectable difference.
+  - Learning curve: with 250 training apps the Transformer has the best app accuracy (+0.95 points over LightGBM, CI +0.24 to +1.63; +1.68 over RF), although its row F1 is not higher. From 500 apps on, it is level with or below LightGBM.
+- **Reading.**
+  - The capped LightGBM (0.966) is within 0.2 points of the uncapped default run (0.968), so the cap costs little.
+  - The Transformer's row predictions are worse than the trees', but majority voting over an app's rows recovers most of the gap.
+  - Under the app-disjoint split the Transformer's validation loss stops improving after 1–8 epochs. Under the row split it keeps improving to epoch 13–20, because the validation rows come from training apps.
+  - The row split inflates the Transformer less than LightGBM (row F1 gap 2.3 vs 3.1 points), but its row-split runs were still improving at epoch 20, so 0.977 is not its ceiling.
+- **Caveats.** One training seed per run. The 250-app advantage is a single seed on one subset per fold. Hyperparameters are the paper's defaults for every model.

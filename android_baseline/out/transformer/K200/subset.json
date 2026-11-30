@@ -1,0 +1,7 @@
+{
+ "cap": 200,
+ "rows": 844393,
+ "apps": 4222,
+ "min_rows_per_app": 196,
+ "apps_below_cap": 2
+}

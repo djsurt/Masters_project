@@ -173,3 +173,54 @@ evaluation on a larger dataset?
 - Whether runs execute sequentially in one process or as separate invocations, and resumability after a pod
   dies.
 - Exact layout of the RunPod guide and bundle script, following the existing ones.
+
+## Update 2026-11-28: run on the Mac with a per-app cap, and add a learning curve
+
+Agreed with the user. These replace the RunPod parts of the design above where they conflict.
+
+### Compute
+
+- Measured on the Mac (PyTorch CPU, `PaperTransformer(92)`, batch 64): about 4,200 training rows/s in one process;
+  Apple MPS is no faster. Four worker processes with 2 threads each give about 1,500 rows/s each (6,000 total).
+  Inference is about 7,000 rows/s.
+- All 8M rows would take days on the Mac, so the **budget rule's per-app cap is applied from the start, with no
+  RunPod**: K = 200 rows per app (844,393 rows; apps with fewer rows keep all of theirs, minimum 196).
+- The cap is drawn once, before any fold split, from the 2,000-row sample, proportionally by thread with seed 0,
+  using `03_sample.py`'s allocation. Training and inner-validation rows are the capped rows that fall in each
+  fold's train and inner-validation sets. **Test rows are the full LightGBM test fold** (all sampled rows of
+  the test apps, or the stored row-split fold), so test sets are unchanged.
+- LightGBM is re-run on the same capped training and inner-validation rows, with its stored settings. Both its
+  capped and its stored full-sample results are reported.
+- Estimated wall time: about 7 h, or 17 h if every run uses all 20 epochs. Runs are resumable: a run with a
+  finished `metrics.json` is skipped.
+
+### Learning curve (advisor's step 6)
+
+- App-disjoint split only, `minmax` scaling (the paper's), all 5 folds.
+- Training-app counts: 250, 500, 1,000, 2,000, and all (about 3,040). The "all" point is the `group_minmax` run
+  itself. Subsets are stratified by label and nested (each smaller set is contained in the larger ones), drawn per
+  fold with seed 0 from that fold's LightGBM training apps.
+- The inner-validation apps and test apps stay fixed at the fold's full sets for every size, so only the amount of
+  training data changes.
+- Models: Transformer, LightGBM (stored settings) and Random Forest (100 trees, `max_features="sqrt"`,
+  `class_weight="balanced"`). The balanced weights match the other two models and are a deviation from the
+  paper's RF defaults. RF does not use the inner-validation set.
+- Reported per size: record F1 and app majority-vote accuracy (mean ± SD over folds).
+
+### Run list
+
+| Group | Runs |
+|---|---|
+| Transformer `row_minmax`, `group_minmax`, `group_log` | 15 |
+| Transformer learning curve (4 smaller sizes × 5 folds) | 20 |
+| LightGBM on capped rows: row, group, and 4 learning-curve sizes | 30 |
+| RF: group and 4 learning-curve sizes | 25 |
+
+### Code
+
+`android_baseline/scripts/12_transformer.py` (`09`–`11` are taken), with subcommands `subset`, `run`, `queue`,
+`summarize`. Outputs go to `android_baseline/out/transformer/K200/<model>_<config>[_n<apps>]/fold<k>/`.
+Tests live in `tests/android/` and run without the 3 GB cache, using a small synthetic sample, plus one test that
+checks the fold reconstruction against the stored LightGBM folds when the cache exists.
+
+**Update 2026-11-29: executed on RunPod, not the Mac.** The 90 runs ran on a RunPod RTX 3090 (4 Transformer processes sharing the GPU, tree models on the pod CPU; `android_baseline/RUNPOD.md`) to avoid hours of laptop load. Code, folds, cap and run list are unchanged. Results: `android_baseline/README.md`.

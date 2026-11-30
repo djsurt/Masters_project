@@ -3,3 +3,7 @@ out/cache/
 out/manifest/
 out/**/*.parquet
 out/*.log
+out/transformer/folds/
+out/transformer/**/*.npy
+out/transformer/**/*.npz
+out/transformer/**/*.log

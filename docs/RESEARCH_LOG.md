@@ -147,6 +147,14 @@ His requests:
 - Android LightGBM (92 features, 5 folds) precision/recall now computed: app-disjoint per row
   acc 0.962, prec 0.972, rec 0.965, F1 0.968; per app (vote) acc 0.975, prec 0.985, rec 0.974, F1 0.980.
 
+**2026-11-29: paper Transformer on the Android PCB dataset** (`android_baseline/scripts/12_transformer.py`, `13_compare.py`; details in `android_baseline/README.md`).
+- The paper's Transformer, LightGBM and RF on LightGBM's exact app-disjoint folds, with training rows capped at 200 per app, plus a learning curve (250–3,000 training apps). 90 runs on a RunPod RTX 3090.
+- App-disjoint row F1 / app accuracy (4,222 apps): LightGBM 0.966 / 97.2%, RF 0.964 / 97.0%, Transformer 0.956 / 96.8% (signed-log scaling) and 0.953 / 96.6% (Min-Max, as in the paper).
+- LightGBM beats the Transformer on row F1 in 5/5 folds. At the app level the difference is under 1 point (vs the log Transformer: +0.45, 95% CI −0.02 to +0.92). RF and the Transformer are indistinguishable.
+- Row split: LightGBM 0.998, Transformer 0.977 row F1. The leakage gap is 3.1 vs 2.3 points.
+- Learning curve: at 250 training apps the Transformer has the best app accuracy (94.2% vs 93.3% LightGBM, 92.5% RF). From 500 apps on, the trees are level or ahead. One seed, so this needs repeating before it is a claim.
+- Conclusion: on a larger, harder dataset the architecture again gives no advantage over default tree ensembles, but the gap is small. The Kaggle-size gap (3–4 points) does not appear here.
+
 ## Current answer to the research question
 
 - Row-split near-perfection is a split artefact: about 12 F1 points of the paper-style score come from
@@ -160,6 +168,9 @@ His requests:
 - Update 2026-11-12:
   - Those columns behave like recording-order counters, and the classes look recorded in batches.
   - Without the counter group, unseen-program accuracy falls to 69% (Transformer) and 76% (RF).
+- Update 2026-11-29: the Android dataset (4,222 apps) gives the same answer with tighter intervals. The
+  Transformer is within about 1 point of LightGBM and RF at the app level, never ahead with all training
+  apps, and ahead only at 250 apps (one seed).
 
 ## Open questions
 
@@ -174,10 +185,9 @@ His requests:
 
 1. Retrain the Transformer under grouped CV without `static_prio` (and without the top 5) to see whether
    it degrades like the RF.
-2. Run GB, SVM, CNN, LSTM under grouped CV to complete "does architecture matter" (CNN/LSTM maybe RunPod).
-3. Android PCB dataset: train the Transformer on the same app-disjoint folds as LightGBM
-   (`docs/superpowers/specs/2026-10-24-android-transformer-design.md`). It is the stronger test of
-   whether the architecture helps.
+2. ~~Run GB, SVM, CNN, LSTM under grouped CV~~ done 2026-11-22.
+3. ~~Android PCB Transformer on LightGBM's folds~~ done 2026-11-29. Follow-ups: repeat the 250/500-app
+   points with more seeds; tuned comparison with equal budgets.
 
 ## Where things are
 
