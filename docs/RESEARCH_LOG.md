@@ -155,6 +155,27 @@ His requests:
 - Learning curve: at 250 training apps the Transformer has the best app accuracy (94.2% vs 93.3% LightGBM, 92.5% RF). From 500 apps on, the trees are level or ahead. One seed, so this needs repeating before it is a claim.
 - Conclusion: on a larger, harder dataset the architecture again gives no advantage over default tree ensembles, but the gap is small. The Kaggle-size gap (3–4 points) does not appear here.
 
+**2026-12-02: random-column control for the counter-group ablation** (`scripts/random_column_control.py` → `runs/random_column_control/`; advisor follow-up after the Android results).
+- Setup: RF on the 15 grouped-CV folds. The 11 constant columns are always dropped. The 21 informative columns form 19 units (`shared_vm` = `end_data` = `maj_flt` count as one). Each of 200 distinct random draws drops 6 units. The counter-set run reproduces `runs/grouped_cv_no_counters` exactly (F1 0.7269, 76%).
+- Constants only: F1 0.907, 91.3% of programs. Random 6-unit drops: median F1 0.887 (5th–95th percentile 0.807–0.917, minimum 0.765), median 89.3% of programs (minimum 77.0%).
+- Counter group: F1 0.727, 76.0% of programs. That is below all 200 random draws on both metrics (empirical p < 1/201), and 4 F1 points below the worst draw.
+- Dose-response: the more counter columns a draw contains, the lower its F1 (mean 0.897 with none, 0.831 with four). The 15 draws containing no counter column all stay at or above 0.881. All 8 worst draws contain `static_prio`.
+- Priority unit (112 only in malware), item 2: alone F1 0.880 / 88.0% (mid-distribution, 78 of 200 draws are at or below it). With the counters: 0.724 / 74.7%, so it adds little on top of the counters.
+- Conclusion: the counter group carries far more of the program-disjoint signal than a random set of six columns. This does not show why. Recording order is still inferred from the co-rising values and class runs.
+
+**2026-12-02: session check (do recording batches contain both classes?)** (`scripts/session_check.py` → `runs/session_check/`; no training).
+- The CSV has no session, date or device column, so the order is reconstructed from first counter values. There are no resets: first `static_prio` runs from 13,988 to 30,039, below Linux's default pid_max of 32,768. It may be a PID (hypothesis).
+- Agreement with the `static_prio` order: `nvcsw` ρ 0.89, others 0.65–0.73. Label runs: 18 by `static_prio`, 38 by the consensus rank of all six counters (random 51; P(≤ 38) = 0.006).
+- Labels along the `static_prio` order (M = malware, b = benign):
+  `MMMMMMMMMMMMMMMMbMMMMMMMMMMMMMbbMMbbMbbMbbMMMbMbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbMMMMMbMMMMMMMMbbbbbbbb`
+  This shows an early malware block, then a stretch where the classes interleave, a long benign block, a second malware block and a benign tail.
+- Gap batches: at every threshold (25–1,000 `static_prio` units), at least one batch contains both classes. At 100–200 units, 48–58 programs sit in mixed batches, but the largest is lopsided (32 malware / 5–6 benign).
+- Answer to the advisor's question: the label is not fully confounded with the reconstructed batch, but it is strongly clustered.
+- Model accuracy by neighbourhood (k = 10 nearest programs in the order; mixed = under 80% same label; 41 mixed, 59 single-class):
+  - All features: RF 94% vs 87%, Transformer 91% vs 82% (single-class vs mixed).
+  - Without the counter group the gap disappears (RF 76% vs 76%).
+  - Pattern is the same for k = 6 and 20. The gaps are not significant individually (bootstrap CI RF +6.8 [−3.1, +18.2] points), so this is consistent with the counters helping mainly where position in the order predicts the label, not proof.
+
 ## Current answer to the research question
 
 - Row-split near-perfection is a split artefact: about 12 F1 points of the paper-style score come from

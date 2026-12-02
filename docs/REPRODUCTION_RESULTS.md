@@ -276,7 +276,7 @@ Linux keeps `prio`, `static_prio` and `normal_prio` between 100 and 139 (120 by 
 - About 69–76% of unseen programs are still classified correctly, above the 50% of guessing, with wide intervals.
 - The random forest beats the Transformer in 12 of 15 folds (+0.062 mean paired F1). The gap widens once the counters are gone.
 - Interpretation: most of the program-disjoint score depends on columns that behave like recording-order counters. The columns may also reflect real activity, so this shows the score cannot be separated from recording order, not that it is purely an artefact.
-- No control was run. Removing any five informative columns would cost something, and that size of drop has not been measured.
+- Control (2026-12-02, `scripts/random_column_control.py`, RF, same folds): 200 random drops of 6 of the 19 informative units give median F1 0.887 (minimum 0.765) and median 89.3% of programs (minimum 77%). The counter group (0.727, 76%) is below every draw. Dropping the priority unit (`shared_vm`/`end_data`/`maj_flt`) alone gives 0.880 / 88%, mid-distribution.
 - The remaining features still include `shared_vm`/`end_data`/`maj_flt`, whose value 112 occurs only in malware, so some batch information may survive.
 
 ```bash
