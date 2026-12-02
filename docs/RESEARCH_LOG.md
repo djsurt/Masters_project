@@ -176,6 +176,21 @@ His requests:
   - Without the counter group the gap disappears (RF 76% vs 76%).
   - Pattern is the same for k = 6 and 20. The gaps are not significant individually (bootstrap CI RF +6.8 [−3.1, +18.2] points), so this is consistent with the counters helping mainly where position in the order predicts the label, not proof.
 
+**2026-12-02: Android collection-artifact audit** (`android_baseline/scripts/14_artifact_audit.py`; no training; details in `android_baseline/README.md`).
+- Columns:
+  - 20 of 92 near-constant, 5 duplicate groups, 7 rising-only.
+  - Header names often do not match the values (`map_count` holds addresses, `task_size` small integers).
+- No drift with apk-list order. The Kaggle batch analysis is not possible: the device is reset per app, so there is no cross-app clock.
+- Boot timing (AUC 0.82) does not appear to drive the score.
+  - No kept feature tracks it within a class (|ρ| ≤ 0.27).
+  - Timing-balanced app accuracy is 0.965 vs 0.975 overall (LightGBM).
+  - Benign-like early malware is not missed more often.
+- New finding: process layout. 63% of malware apps run as 32-bit processes vs 13% of benign (`mm_struct_mmap_base` 2^32 vs 2^39; address columns carry it too).
+  - Every model is worst on 32-bit benign (87–89%) and 64-bit malware (92–94%).
+  - Layout-balanced accuracy: LightGBM 0.953, RF 0.945, Transformer 0.944, vs 0.975 / 0.970 / 0.968 overall.
+  - About 2–2.5 points are consistent with a layout (likely app-age) shortcut. The ranking of models is unchanged.
+  - This is an association. Retraining without the layout columns would test it.
+
 ## Current answer to the research question
 
 - Row-split near-perfection is a split artefact: about 12 F1 points of the paper-style score come from

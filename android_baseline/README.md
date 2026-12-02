@@ -147,3 +147,33 @@ This uses the same 92 features, LightGBM settings and fold procedure as the defa
   - Under the app-disjoint split the Transformer's validation loss stops improving after 1–8 epochs. Under the row split it keeps improving to epoch 13–20, because the validation rows come from training apps.
   - The row split inflates the Transformer less than LightGBM (row F1 gap 2.3 vs 3.1 points), but its row-split runs were still improving at epoch 20, so 0.977 is not its ceiling.
 - **Caveats.** One training seed per run. The 250-app advantage is a single seed on one subset per fold. Hyperparameters are the paper's defaults for every model.
+
+## Collection-artifact audit (`scripts/14_artifact_audit.py` -> `out/artifact_audit/`, no training, 2026-12-02)
+- **Columns (92 default features).**
+  - 20 are near-constant (one value in at least 99% of rows).
+  - 5 groups of byte-identical columns, for example `task_struct_utime` = `task_struct_utimescaled` and `task_struct_trace_recursion` = `task_struct_stime`.
+  - 7 only rise within a thread (cumulative counters).
+  - Names often do not fit the values. `mm_struct_map_count` and `task_struct_last_switch_count` hold user-space addresses (about 4.9e11), `mm_struct_task_size` holds small integers, and `task_struct_btrace_seq` holds 0/8, mirroring the process layout below. Describe features by value, not name.
+- **List order.** No feature drifts with an app's position in its class's apk list (|Spearman| ≤ 0.07 within each class).
+- **Boot timing** (`first_uptime_s`; malware median 37.0 s, benign 33.1 s; AUC 0.82):
+  - No kept feature tracks it within a class (|ρ| ≤ 0.27).
+  - Within 1-second start-time bins that contain both classes, accuracy holds. Timing-balanced app accuracy is 0.965 (LightGBM full) vs 0.975 overall; Transformer (log) 0.962 vs 0.968.
+  - Malware that starts as early as typical benign apps is not missed more often (malware accuracy by start-time tercile 0.98 / 0.98 / 0.96).
+  - The timing difference does not appear to drive the score.
+- **Process layout (32-bit vs 64-bit).**
+  - `mm_struct_mmap_base` is 2^32 (32-bit process layout) or 2^39 (64-bit). The address columns (`start_code`, `mmap_base` and others) carry the same split.
+  - 63% of malware apps run entirely as 32-bit processes (1,639 of 2,614), vs 13% of benign apps (203 of 1,608). The 32-bit row share alone has class AUC 0.72.
+  - This is a property of how an app was built (likely its age), not of its behaviour.
+  - Every model does worst where layout points the wrong way:
+
+| App vote accuracy | 32-bit benign (203) | 64-bit malware (897) | 32-bit malware (1,639) | 64-bit benign (1,370) | Mean of 4 cells | Overall |
+|---|---:|---:|---:|---:|---:|---:|
+| LightGBM (full) | 0.892 | 0.933 | 0.996 | 0.990 | 0.953 | 0.975 |
+| LightGBM (K200) | 0.887 | 0.932 | 0.991 | 0.988 | 0.950 | 0.972 |
+| RF (K200) | 0.877 | 0.924 | 0.992 | 0.986 | 0.945 | 0.970 |
+| Transformer, log (K200) | 0.872 | 0.938 | 0.990 | 0.979 | 0.944 | 0.968 |
+
+- **Reading.**
+  - About 2–2.5 points of the app-level score are consistent with a layout shortcut. Balancing the four cells gives about 94.5–95.3% instead of 96.8–97.5%.
+  - Most of the score survives, and the model ranking is unchanged.
+  - The minority cells may also be harder for other reasons, so this is an association, not a measured causal effect. Retraining without the layout-revealing columns, or within one layout, would test it.
