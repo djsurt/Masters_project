@@ -191,6 +191,22 @@ His requests:
   - About 2–2.5 points are consistent with a layout (likely app-age) shortcut. The ranking of models is unchanged.
   - This is an association. Retraining without the layout columns would test it.
 
+**2026-12-02: provenance check: is Kaggle drawn from the Android PCB dataset?** (`scripts/provenance_check.py` → `runs/provenance/`; advisor item 2; no training).
+- Shared apps: 4 of Kaggle's 50 named benign apps are also in Android (`com.kvadgroup.photostudio`, `audio.mp3.music.player`, `example.matharithmetics`, `com.medicaljoyworks.prognosis`). 15 share a package prefix. These are popular apps, so overlap is expected.
+- Same-app values: none of Kaggle's distinctive values (> 1e5; 131–335 per app) occur anywhere in the Android recording of the same app. The same app was recorded separately.
+- Global search: 61.0% of Kaggle values in [1e5, 2^24) occur somewhere in the 17.9M distinct Android values, but so do 60.5–60.7% of shifted control values. The hits are chance, and there are no shared rows.
+- Kernel and architecture differ:
+  - Kaggle `lock` = 0xBF000000 (32-bit ARM TASK_SIZE), and `prio` holds 32-bit user addresses (0xB6F02000–0xB6FFE000).
+  - Android has a 64-bit layout (`mmap_base` 2^39) plus 32-bit compat processes (2^32). 0xBF000000 never occurs.
+- Header field history:
+  - Kaggle lists `vm_truncate_count` (removed by "mm: Remove i_mmap_lock lockbreak", 2011) and `fs_excl` (removed in the 3.1 cycle, 2011).
+  - Android lists `vmacache_seqnum` (added in the 3.15 cycle, 2014).
+  - So the Kaggle kernel predates mid-2011 and the Android kernel is 2014 or later. The release tags are not yet confirmed from a kernel git tree, and header names are unreliable in both datasets.
+- Same-named columns differ by orders of magnitude (for example Kaggle `nvcsw` median 347k vs Android 1.1k; `utime` 384k vs 46). The closest Android column by distribution is semantically unrelated (Kaggle `nvcsw` ~ Android `locked_vm`).
+  - The only plausible shared quantity is process priority: Kaggle 112/114/120, Android `prio` median 116.
+  - Item 7 (train on one dataset, test on the other) has no usable feature mapping.
+- Conclusion: Kaggle is not a relabelled subset of the Android PCB dataset. They come from different kernels and architectures (32-bit ARM, 2011 or earlier, vs arm64, 2014 or later). "Same lab" cannot be settled from the data, and the Kaggle page description could not be read (it needs JavaScript).
+
 ## Current answer to the research question
 
 - Row-split near-perfection is a split artefact: about 12 F1 points of the paper-style score come from
