@@ -7,7 +7,7 @@ malware detection on a Kaggle process-feature dataset (`data/Malware dataset.csv
 **Research question (advisor's framing):** how much of the reported performance survives leakage-free
 evaluation, and does the architecture matter once it does?
 
-**Read `docs/RESEARCH_LOG.md` first.** It has the dated history of what was run, the findings so far,
+**Read `docs/RESEARCH_LOG.md` first** (its "Advisor's list" table is the current work plan). It has the dated history of what was run, the findings so far,
 open questions, and next steps. Update it whenever you run an experiment or reach a conclusion.
 
 ## Dataset facts that matter
@@ -31,6 +31,12 @@ open questions, and next steps. Update it whenever you run an experiment or reac
 - `android_baseline/`: separate, larger Android PCB dataset (4,222 apps), LightGBM baseline; design spec for
   training the Transformer there is in `docs/superpowers/specs/`.
 
+## Paper
+- The student writes the paper (`paper/main.tex`, LaTeX for Overleaf). Do not write or rewrite its prose
+  unless asked; supply facts, check numbers and claims, and comment.
+- `paper/FACTS.md` holds every number with its source and how strongly it can be stated. Update it whenever
+  an experiment finishes.
+
 ## Conventions
 - Use `.venv/bin/python`. Run tests with `.venv/bin/python -m unittest discover -s tests -t .`
   (TensorFlow tests need the TF environment).
@@ -40,3 +46,4 @@ open questions, and next steps. Update it whenever you run an experiment or reac
   only for bulk neural runs. The student is cost-conscious about RunPod.
 - Report results per program (majority vote) as well as per row, and say how many programs a number rests on.
 - Work on a branch, not `main`; commit only when asked.
+- Explain each new experiment (method, limits, cost) and wait for the student's go-ahead before running it.

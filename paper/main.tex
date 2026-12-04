@@ -1,0 +1,364 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+% Planning notes (blue) and open items (red). Delete them as you write; to hide all of them in a build,
+% replace the two definitions with \newcommand{\notes}[1]{} and \newcommand{\todo}[1]{}.
+\newcommand{\notes}[1]{\begingroup\color{blue!70!black}\small\noindent\textbf{Notes:}\begin{itemize}\setlength\itemsep{0pt}#1\end{itemize}\endgroup}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{\todo{title}}
+\author{Dhananjay Surti \and Fabio Di Troia\\ \small \todo{affiliation, author order}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\notes{
+  \item Problem: anchor paper reports 99.9\% acc / F1 0.99, Transformer far above baselines; random row split.
+  \item Data structure: 100 programs $\times$ 1{,}000 near-duplicate rows; every test program also in training.
+  \item Finding 1: 1-NN matches Transformer (0.9998); paper baselines near-perfect under its own protocol.
+  \item Finding 2: grouped CV, Transformer 0.866, RF 0.903, GB 0.896; counters $>$ all 200 random drops.
+  \item Finding 3: Android, 4{,}222 apps, app-disjoint; Transformer 96.8\% vs LightGBM 97.2\%.
+  \item Takeaway / recommendations. Write this last.
+}
+\end{abstract}
+
+% =================================================================================================================
+\section{Introduction}
+\notes{
+  \item Why it matters: random splits over correlated samples measure memorisation~\cite{arp2022dos,kapoor2023leakage}.
+  \item Anchor paper~\cite{ananbeh2026transformer}: feature-token Transformer, Kaggle data~\cite{kaggle_malware};
+        reported F1: Transformer 0.99, LSTM 0.93, CNN 0.90, RF 0.79, GB 0.77, SVM 0.75 (FACTS \S1).
+  \item Research question (advisor's framing): how much survives leakage-free evaluation; does architecture matter after.
+  \item Three-part answer = Sections~\ref{sec:leakage}, \ref{sec:artifact}, \ref{sec:android}.
+  \item Contributions list: reproduction (TF + PyTorch, all baselines, same partitions); leakage analysis (1-NN, NN
+        distance, temporal, grouped CV + program CIs); column/collection audit + random-column control; Android
+        app-disjoint comparison + learning curve + audit; released code and splits.
+}
+
+% =================================================================================================================
+\section{Background and related work}
+\subsection{Leakage and experimental bias in ML security}
+\notes{
+  \item Arp et al.~\cite{arp2022dos}: data snooping, spurious correlations, inappropriate baselines.
+  \item TESSERACT~\cite{pendlebury2019tesseract}: spatial/temporal bias, Android.
+  \item Kapoor \& Narayanan~\cite{kapoor2023leakage}: leakage taxonomy, non-independence of train/test.
+  \item Link to our case: program, not row, is the unit.
+}
+\subsection{Transformers and tree ensembles on tabular data}
+\notes{
+  \item Feature tokens: FT-Transformer~\cite{gorishniy2021revisiting}; attention~\cite{vaswani2017attention}.
+  \item Trees usually $\ge$ deep models on tabular data~\cite{grinsztajn2022tree}; RF~\cite{breiman2001random},
+        LightGBM~\cite{ke2017lightgbm}.
+  \item So a 20-point Transformer win on small tabular data is unusual.
+}
+\subsection{Process-level malware detection}
+\notes{
+  \item Detectors reading \texttt{task\_struct} / \texttt{mm\_struct} at runtime.
+  \item \todo{2--4 related papers, incl.\ the Android PCB dataset authors' own paper}
+}
+
+% =================================================================================================================
+\section{Datasets}
+\label{sec:data}
+\subsection{Kaggle process dataset}
+\notes{
+  \item Size and columns; 100 programs $\times$ 1{,}000 rows; 50/50; hash = SHA-256 or APK name (FACTS \S2).
+  \item Structure not described in the paper; cleaning (505 records) removes nothing in our copy.
+  \item Header names do not match values; 32-bit ARM evidence (\texttt{lock} = \texttt{0xBF000000}). Details in
+        Section~\ref{sec:audit}.
+}
+\subsection{Android PCB dataset}
+\notes{
+  \item Source~\cite{alawneh_pcb}; 4{,}222 apps (2{,}614 malware / 1{,}608 benign); 8.0M sampled rows.
+  \item 101 non-constant features $-$ 9 clock-like (identified by value) = 92; why the clock columns were dropped; cost 1.6 F1.
+  \item Device reset per app: no cross-app clock. No hashes, dates or families in the release.
+}
+\subsection{The two datasets are independent}
+\notes{
+  \item 4 shared app names, 0 shared values in same-app recordings; global hits = chance (61.0\% vs 60.5--60.7\%).
+  \item 32-bit ARM vs arm64; kernel fields 2011 vs 2014 (supporting only, since names are unreliable).
+  \item Consequence: no feature mapping, so cross-dataset train/test is infeasible.
+  \item \todo{footnote: kernel commits with release tags (FACTS \S2)}
+}
+
+% =================================================================================================================
+\section{Methods}
+\label{sec:methods}
+\subsection{Models}
+\notes{
+  \item Transformer config + training (FACTS \S3); TF and PyTorch versions agree.
+  \item Baselines with paper/library defaults; 1-NN as leakage probe (why it is useful).
+  \item LightGBM for Android. Min-Max fitted on training rows only (and why).
+}
+\subsection{Evaluation protocols}
+\notes{
+  \item Kaggle: row, temporal, program-disjoint, grouped CV (what each tests).
+  \item Android: row vs app-disjoint folds; identical folds for all models; 200-row cap and why; test = full fold;
+        learning-curve subsets; class-weighted loss (deviation from the paper).
+  \item Same split files for every model.
+}
+\subsection{Metrics and uncertainty}
+\notes{
+  \item Malware positive; row F1 and program/app majority vote; always give number of programs/apps.
+  \item Cluster bootstrap over programs/apps (why: rows not independent); paired bootstrap for model differences.
+}
+\subsection{Diagnostics}
+\notes{
+  \item NN distance; single-feature trees; ablations on fixed folds; random-column control; order reconstruction;
+        Android column audit, boot-timing bins, process-layout cells.
+}
+
+% =================================================================================================================
+\section{Leakage inflates the result}
+\label{sec:leakage}
+\notes{
+  \item Table~\ref{tab:paper_protocol}: Transformer reproduces; baselines don't; 1-NN = Transformer.
+  \item Why: Figure~\ref{fig:nn}; 99.9\% same-program nearest row; 50.5--56.9\% exact copies.
+  \item Temporal split stays near row split (Figure~\ref{fig:split}); 80\% still nearest own program.
+  \item Grouped CV (Table~\ref{tab:grouped}): 12--13 F1 points lost; RF/GB higher; fold wins 11/15 and 12/15.
+  \item Careful claim: Transformer \emph{not better} than trees; intervals overlap.
+}
+
+\begin{table}[t]
+\centering
+\caption{Row split (the paper's protocol), Kaggle. Ours: mean over 5 seeds.}
+\label{tab:paper_protocol}
+\small
+\begin{tabular}{lccc}
+\toprule
+Model & Paper F1 & Our accuracy & Our F1 (mean $\pm$ SD) \\
+\midrule
+Transformer & 0.990 & 0.9999 & 0.9999 $\pm$ 0.0001 \\
+LSTM & 0.930 & 0.9976 & 0.9976 $\pm$ 0.0020 \\
+1D-CNN & 0.900 & 0.9998 & 0.9998 $\pm$ 0.0002 \\
+Random forest & 0.790 & 1.0000 & 1.0000 $\pm$ 0.0000 \\
+Gradient boosting & 0.770 & 0.9994 & 0.9994 $\pm$ 0.0002 \\
+SVM & 0.750 & 0.9846 & 0.9847 $\pm$ 0.0005 \\
+1-NN lookup & --- & 0.9998 & 0.9998 $\pm$ 0.0001 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/f1_by_split.png}
+\caption{Malware F1 under the row, within-program temporal and program-disjoint splits, Kaggle.}
+\label{fig:split}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/nn_distance.png}
+\caption{Distance from each test row to its nearest training row, by split.}
+\label{fig:nn}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Grouped program-disjoint cross-validation, Kaggle (15 folds; 100 programs, each tested 3 times). Programs
+correct: majority vote, 95\% cluster-bootstrap interval.}
+\label{tab:grouped}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Model & Accuracy & Precision & Recall & F1 & Programs correct & Folds beating Transformer \\
+\midrule
+Random forest & 0.903 & 0.907 & 0.899 & 0.903 & 91\% (82--95) & 11/15 \\
+Gradient boosting & 0.894 & 0.881 & 0.913 & 0.896 & 90\% (83--95) & 12/15 \\
+Transformer & 0.865 & 0.859 & 0.874 & 0.866 & 87\% (78--91) & --- \\
+1D-CNN & 0.860 & 0.842 & 0.888 & 0.864 & 88\% (79--92) & 9/15 \\
+SVM & 0.833 & 0.811 & 0.869 & 0.839 & 85\% (79--92) & 4/15 \\
+1-NN lookup & 0.767 & 0.757 & 0.789 & 0.772 & 80\% (73--88) & --- \\
+LSTM & 0.741 & 0.778 & 0.676 & 0.723 & 75\% (65--83) & 1/15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =================================================================================================================
+\section{What survives on the original dataset is largely a recording artifact}
+\label{sec:artifact}
+\subsection{Column audit}
+\label{sec:audit}
+\notes{
+  \item 11/32 constant; three identical priority columns (112 only in malware); \texttt{static\_prio} is a counter.
+  \item Consequence: features cannot be read by name.
+}
+\subsection{Counter-like columns carry the signal}
+\notes{
+  \item \texttt{static\_prio} alone: 88\% of programs. Six counters co-rise (Spearman 0.65--0.89; Figure~\ref{fig:counters}).
+  \item Ablation ladder (Table~\ref{tab:ablation}): $-$counters gives RF 76\%, Transformer 69\%; F1 falls in 15/15 folds.
+}
+\subsection{Random-column control}
+\label{sec:control}
+\notes{
+  \item Why the control is needed (any six columns might hurt).
+  \item Design: 19 units, 200 draws of 6, same folds, RF.
+  \item Result: counters below all 200 draws; dose-response; priority alone mid-distribution (FACTS \S5).
+  \item Limit: shows the counters carry the signal, not \emph{why}.
+}
+\subsection{The classes cluster in recording order}
+\notes{
+  \item No session column; order from first \texttt{static\_prio}; no resets.
+  \item 18 runs vs 51 expected (min 33 in 20k permutations); consensus 38 runs ($p=0.006$); show the M/b string.
+  \item Mixed batch exists, so not fully confounded, but strongly clustered.
+  \item Neighbourhood accuracy pattern; not individually significant.
+}
+\subsection{Interpretation}
+\notes{
+  \item What the evidence supports vs not (FACTS \S5 ``Can say / Cannot say'').
+}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.48\linewidth]{figures/static_prio_order.png}\hfill
+\includegraphics[width=0.48\linewidth]{figures/counter_columns.png}
+\caption{Left: \texttt{static\_prio} within programs, by class. Right: first \texttt{static\_prio} against first
+\texttt{nvcsw}, by class.}
+\label{fig:counters}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Feature ablations on the 15 grouped-CV folds, Kaggle: row F1 / programs correct.}
+\label{tab:ablation}
+\small
+\begin{tabular}{lccc}
+\toprule
+Features & Transformer & Random forest & 1-NN \\
+\midrule
+All 32 & 0.866 / 87\% & 0.903 / 91\% & 0.772 / 80\% \\
+Without \texttt{static\_prio} and 11 constant columns (20) & 0.837 / 83\% & 0.871 / 88\% & 0.737 / 74\% \\
+Without the counter group (15) & 0.671 / 69\% & 0.727 / 76\% & 0.644 / 70\% \\
+\midrule
+\multicolumn{4}{l}{Random-column control (RF, constants dropped; 200 random drops of 6 of 19 units)} \\
+\quad No further drop & --- & 0.907 / 91.3\% & --- \\
+\quad Random drops: median (min) & --- & 0.887 (0.765) / 89.3\% (77.0\%) & --- \\
+\quad Counter group & --- & 0.727 / 76.0\% & --- \\
+\quad Priority columns only & --- & 0.880 / 88.0\% & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =================================================================================================================
+\section{On a larger dataset with proper splits, the architecture gives no advantage}
+\label{sec:android}
+\subsection{Leakage and collection audit}
+\notes{
+  \item Row vs app-disjoint LightGBM: 0.998 / 100\% vs 0.968 / 97.5\%; gap 3 points (Kaggle 12--13).
+  \item 1-NN 92\% of unseen apps; prefix-disjoint split changes F1 by less than 0.001.
+  \item Audit: near-constant / duplicate / rising / misnamed columns; no list-order drift.
+  \item Boot timing (AUC 0.82) does not drive the score: within-class $|\rho| \le 0.27$; timing-balanced 96.5\%.
+  \item 32-bit vs 64-bit layout (Table~\ref{tab:layout}): an association worth about 2--2.5 points; not tested by retraining.
+}
+\subsection{Transformer versus tree ensembles}
+\notes{
+  \item Table~\ref{tab:android}; identical folds; row F1 5/5 folds to LightGBM; per-app gap under 1 point with CIs.
+  \item RF vs Transformer indistinguishable; log vs Min-Max no difference.
+  \item Row-split inflation 3.1 vs 2.3; epochs (app-disjoint stops early; row split still improving).
+}
+\subsection{Learning curve}
+\notes{
+  \item Table~\ref{tab:curve}; all improve; Transformer best at 250 apps, trees level or ahead from 500.
+  \item \todo{replace with the $\ge$5-seed results (advisor item 4) before making any small-data claim}
+}
+\subsection{Early detection}
+\notes{\item \todo{advisor item 6: app accuracy vs rows per app}}
+\subsection{Attention over time}
+\notes{\item \todo{advisor item 5: windowed Transformer vs trees on window statistics}}
+
+\begin{table}[t]
+\centering
+\caption{Android: app vote accuracy by process layout and class, app-disjoint folds.}
+\label{tab:layout}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Model & \shortstack{32-bit\\benign (203)} & \shortstack{64-bit\\malware (897)} & \shortstack{32-bit\\malware (1{,}639)} & \shortstack{64-bit\\benign (1{,}370)} & Mean of 4 & Overall \\
+\midrule
+LightGBM (full) & 0.892 & 0.933 & 0.996 & 0.990 & 0.953 & 0.975 \\
+LightGBM (capped) & 0.887 & 0.932 & 0.991 & 0.988 & 0.950 & 0.972 \\
+Random forest (capped) & 0.877 & 0.924 & 0.992 & 0.986 & 0.945 & 0.970 \\
+Transformer, log (capped) & 0.872 & 0.938 & 0.990 & 0.979 & 0.944 & 0.968 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Android, app-disjoint 5-fold CV on identical folds (4{,}222 apps, each tested once; training rows capped at
+200 per app).}
+\label{tab:android}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Model & Row F1 (mean $\pm$ SD) & App F1 & App accuracy & Row split: row F1 \\
+\midrule
+LightGBM & 0.966 $\pm$ 0.005 & 0.978 & 97.2\% & 0.998 \\
+Random forest & 0.964 $\pm$ 0.005 & 0.975 & 97.0\% & --- \\
+Transformer (signed-log scaling) & 0.956 $\pm$ 0.002 & 0.974 & 96.8\% & --- \\
+Transformer (Min-Max, as in paper) & 0.953 $\pm$ 0.005 & 0.972 & 96.6\% & 0.977 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Android learning curve: row F1 / app accuracy by number of training apps (one seed per point).}
+\label{tab:curve}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Model & 250 & 500 & 1{,}000 & 2{,}000 & all ($\approx$3{,}000) \\
+\midrule
+LightGBM & 0.932 / 93.3\% & 0.950 / 95.5\% & 0.955 / 96.1\% & 0.964 / 96.9\% & 0.966 / 97.2\% \\
+Random forest & 0.929 / 92.5\% & 0.943 / 94.7\% & 0.953 / 95.7\% & 0.960 / 96.5\% & 0.964 / 97.0\% \\
+Transformer (Min-Max) & 0.928 / 94.2\% & 0.936 / 94.9\% & 0.946 / 96.1\% & 0.952 / 96.5\% & 0.953 / 96.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =================================================================================================================
+\section{Discussion}
+\subsection{What the original result measures}
+\notes{\item Lookup = Transformer under the paper's protocol; baselines not reproduced, so no evidence of superiority.}
+\subsection{What survives, and does the architecture matter?}
+\notes{
+  \item Kaggle: 0.87--0.90 survives but rests on counters. Android: about 97\% of apps, about 2 points layout-associated.
+  \item Neither dataset: Transformer $>$ default trees; consistent with~\cite{grinsztajn2022tree}.
+  \item Row-wise model cannot use the time series (link to Section~\ref{sec:android}, attention over time).
+}
+\subsection{Recommendations}
+\notes{
+  \item Split by program/app/family; 1-NN baseline; program-level results with $n$ and cluster CIs; audit columns by
+        value + random-column control; identical partitions for all models.
+}
+\subsection{Limitations}
+\notes{
+  \item 100 programs (fold F1 0.72--1.00); order inferred not logged; default hyperparameters; one seed per Android run.
+  \item No hashes/dates/families on Android, so no family or temporal split~\cite{sebastian2016avclass,allix2016androzoo,pendlebury2019tesseract};
+        prefix split as substitute. \todo{update after the family-label feasibility check}
+  \item Cross-dataset test infeasible (no feature mapping).
+}
+
+\section{Conclusion}
+\notes{\item One paragraph: the three findings and the takeaway. Write last.}
+
+\section*{Reproducibility}
+\notes{\item \todo{repository URL and tag}; every number maps to a script via \texttt{docs/RESEARCH\_LOG.md}.}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

@@ -43,3 +43,4 @@ pytorch-model-visualization/
 
 # raw Android PCB zips (2.6 GB)
 android_documented_dataset/
+artifacts/*.zip

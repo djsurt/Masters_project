@@ -233,13 +233,27 @@ His requests:
 - Is the 9-program error set (shared by RF and Transformer) explainable, e.g. all benign with low
   `static_prio`?
 
-## Next steps (proposed, not started)
+## Advisor's list (2026-12-02, after the Android Transformer results)
 
-1. Retrain the Transformer under grouped CV without `static_prio` (and without the top 5) to see whether
-   it degrades like the RF.
-2. ~~Run GB, SVM, CNN, LSTM under grouped CV~~ done 2026-11-22.
-3. ~~Android PCB Transformer on LightGBM's folds~~ done 2026-11-29. Follow-ups: repeat the 250/500-app
-   points with more seeds; tuned comparison with equal budgets.
+Narrative for the paper (advisor): leakage inflates the result; most of what survives on the original
+dataset is a recording artifact; on a larger dataset with proper splits the Transformer gives no advantage
+over default tree ensembles. The paper is being written by the student in `paper/` (scaffold + `FACTS.md`).
+
+| # | Item | Status |
+|---|---|---|
+| a | Random-column control (Kaggle, 50+ draws) | Done 2026-12-02 (200 draws) |
+| b | Drop the priority column (112 only in malware) | Done 2026-12-02 (in the control run) |
+| c | Do recording sessions contain both classes? | Done 2026-12-02 (not fully confounded; strongly clustered) |
+| 1 | Same checks on Android | Done 2026-12-02 (plus 32/64-bit layout finding) |
+| 2 | Is Kaggle from the Android dataset / same lab? | Done 2026-12-02 (independent; lab unknown) |
+| 3 | Family-disjoint (AVClass) and temporal splits on Android | Blocked: no hashes, dates or families in the release; feasibility check (AndroZoo name matching) pending |
+| 4 | Learning curve with at least 5 seeds and different subsets | Not started (RunPod) |
+| 5 | Windowed Transformer vs trees on window statistics | Not started (needs design spec; model is row-wise) |
+| 6 | Rows per app needed (early detection) | Handed to a separate session: `docs/HANDOFF_ITEM6_EARLY_DETECTION.md` |
+| 7 | Train on one dataset, test on the other | Infeasible: no feature mapping (provenance check) |
+
+Optional, not on the advisor's list (ask him first): retrain without layout-revealing columns or within one
+layout; tuned comparison with equal budgets; Transformer without `static_prio` under grouped CV.
 
 ## Where things are
 
