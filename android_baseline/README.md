@@ -177,3 +177,36 @@ This uses the same 92 features, LightGBM settings and fold procedure as the defa
   - About 2–2.5 points of the app-level score are consistent with a layout shortcut. Balancing the four cells gives about 94.5–95.3% instead of 96.8–97.5%.
   - Most of the score survives, and the model ranking is unchanged.
   - The minority cells may also be harder for other reasons, so this is an association, not a measured causal effect. Retraining without the layout-revealing columns, or within one layout, would test it.
+
+## Early detection (`scripts/15_early_detection.py` -> `out/early_detection/`, no training, 2026-12-24)
+- **Setup.** The saved app-disjoint K200 predictions, re-scored using only part of each app. Majority vote, ties count as malware. Apps with less data than asked for use all they have (522 apps have under 20 sweeps). "Rows" are the sampled rows (up to 2,000 per app). Random k is the mean of 20 draws.
+- One sweep is one snapshot of all the app's threads, about one per second. The median app has 23.
+
+App vote accuracy (%), 4,222 apps:
+
+| First snapshots (sweeps) | 1 | 2 | 3 | 5 | 10 | 20 | all |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LightGBM | 94.6 | 96.6 | 96.9 | 97.3 | 97.3 | 97.2 | 97.2 |
+| RF | 94.9 | 96.8 | 96.7 | 97.0 | 97.0 | 97.0 | 97.0 |
+| Transformer, log | 91.8 | 95.4 | 96.4 | 96.8 | 96.9 | 96.8 | 96.8 |
+| Transformer, Min-Max (paper) | 90.2 | 94.7 | 95.9 | 96.3 | 96.6 | 96.7 | 96.6 |
+
+| Rows per app | 1 | 5 | 10 | 50 | 100 | 200 | 500 | all |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| LightGBM, first k / random k | 75.3 / 95.9 | 75.2 / 97.0 | 72.5 / 97.2 | 90.9 / 97.2 | 95.4 / 97.2 | 96.8 / 97.2 | 97.3 / 97.2 | 97.2 |
+| RF | 74.3 / 95.7 | 76.5 / 96.7 | 74.3 / 96.9 | 92.5 / 96.9 | 95.8 / 96.9 | 96.9 / 96.9 | 96.9 / 96.9 | 97.0 |
+| Transformer, log | 73.0 / 94.4 | 72.5 / 96.4 | 68.4 / 96.7 | 85.1 / 96.8 | 92.3 / 96.8 | 95.0 / 96.8 | 96.6 / 96.8 | 96.8 |
+| Transformer, Min-Max | 65.0 / 94.3 | 65.3 / 96.3 | 64.4 / 96.6 | 77.8 / 96.6 | 88.0 / 96.6 | 93.1 / 96.6 | 96.0 / 96.6 | 96.6 |
+
+| Needed to get and stay within 1 point of final (95% CI) | Snapshots | First k rows | Random k rows |
+|---|---|---|---|
+| LightGBM | 2 (2–3) | 200 (200–500) | 2 (2–3) |
+| RF | 2 (2–2) | 200 (100–200) | 3 (2–3) |
+| Transformer, log | 3 (2–3) | 500 (500–500) | 3 (3–3) |
+| Transformer, Min-Max | 3 (3–5) | 500 (500–1,000) | 3 (3–3) |
+
+- **Paired gaps** (app bootstrap, 95% CI): LightGBM − Transformer (log) is +2.79 points (+2.16 to +3.48) after 1 sweep, +1.28 (+0.76 to +1.82) after 2, +0.52 (+0.09 to +0.95) after 5 and +0.36 (−0.09 to +0.78) after 10.
+- **Early errors are mostly benign apps called malware.** After 1 sweep, benign / malware accuracy is 92.5 / 95.9 (LightGBM), 91.0 / 97.2 (RF), 86.6 / 95.0 (log) and 82.3 / 95.1 (Min-Max).
+- **First k rows is not a time axis.** All of an app's threads are listed in each sweep, so the first 10 rows are the first few threads. Ten random rows from inside sweep 1 give 88.8–94.1% vs 64.4–74.3% for the first ten (one-off check, one draw).
+- **Sensitivity.** Restricting to the 3,700 apps with at least 20 sweeps changes sweep accuracies by at most about 0.3 points.
+- **Caveats.** Models were trained on rows from whole recordings. One training seed. Recordings start 30–48 s after boot, so sweep 1 is the start of the recording, not necessarily of the app. At k = 2 rows, ties favour malware (`ties` in `curve.csv`).

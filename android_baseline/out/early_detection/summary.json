@@ -1,0 +1,20 @@
+{
+ "n_apps": 4222,
+ "n_malware": 2614,
+ "n_rows": 8036891,
+ "draws": 20,
+ "bootstrap": 2000,
+ "runs": {
+  "lightgbm": "lightgbm_group_raw",
+  "rf": "rf_group_raw",
+  "transformer_log": "transformer_group_log",
+  "transformer_minmax": "transformer_group_minmax"
+ },
+ "tie_rule": "malware",
+ "n_long_apps": 3700,
+ "long_apps_min_sweeps": 20,
+ "median_sweeps": 23.0,
+ "apps_without_sampled_row_by_sweep": {
+  "1": 1
+ }
+}

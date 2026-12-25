@@ -262,11 +262,35 @@ Last updated 2026-12-03. If a number here disagrees with a source, the source wi
 - At 250 apps: Transformer − LightGBM +0.95 points app accuracy (CI +0.24 to +1.63); − RF +1.68 (CI +0.97 to +2.42). One seed and one subset per fold.
 - **Cannot claim** a small-data advantage until it is repeated with at least 5 seeds (advisor item 4).
 
+### Early detection (`scripts/15_early_detection.py`, `out/early_detection`, AB, RL 2026-12-24)
+- Saved app-disjoint predictions (4,222 apps, one training seed), majority vote (ties = malware). No retraining.
+- One snapshot (sweep) covers all of an app's threads and takes about one second; median 23 per app.
+- App accuracy (%):
+
+| First snapshots (sweeps) | 1 | 2 | 3 | 5 | 10 | 20 | all |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LightGBM | 94.6 | 96.6 | 96.9 | 97.3 | 97.3 | 97.2 | 97.2 |
+| RF | 94.9 | 96.8 | 96.7 | 97.0 | 97.0 | 97.0 | 97.0 |
+| Transformer, log | 91.8 | 95.4 | 96.4 | 96.8 | 96.9 | 96.8 | 96.8 |
+| Transformer, Min-Max (paper) | 90.2 | 94.7 | 95.9 | 96.3 | 96.6 | 96.7 | 96.6 |
+
+| Needed to get and stay within 1 point of final (95% CI) | Snapshots | First k rows | Random k rows |
+|---|---|---|---|
+| LightGBM | 2 (2–3) | 200 (200–500) | 2 (2–3) |
+| RF | 2 (2–2) | 200 (100–200) | 3 (2–3) |
+| Transformer, log | 3 (2–3) | 500 (500–500) | 3 (3–3) |
+| Transformer, Min-Max | 3 (3–5) | 500 (500–1,000) | 3 (3–3) |
+
+- LightGBM − Transformer (log), paired: +2.8 points after 1 snapshot (CI +2.2 to +3.5), +1.3 after 2 (+0.8 to +1.8), +0.4 after 10 (−0.1 to +0.8).
+- After 1 snapshot, benign accuracy: LightGBM 92.5%, RF 91.0%, Transformer 86.6% (log) / 82.3% (Min-Max). Malware accuracy: 95.0–97.2% for all four.
+- Rows: the first 10 rows give 64–74%, 10 random rows from the whole recording 96.6–97.2%. The first rows reflect thread listing order, not time.
+- **Can say:** all models reach within 1 point of their final accuracy after 2–3 snapshots (a few seconds); the Transformer shows no early-detection advantage, and is less accurate than LightGBM and RF after 1–2 snapshots.
+- **Cannot say:** that malware is detected within seconds of launch (recording start is not known to be app start), or how models trained for early detection would do (these were trained on whole recordings).
+
 ## 7. Pending (advisor's list) — do not write results for these yet
 - Item 3: family-disjoint (AVClass) and temporal splits. The release lacks hashes, dates and families; feasibility check pending.
 - Item 4: learning curve with at least 5 seeds.
 - Item 5: windowed Transformer vs trees on window statistics.
-- Item 6: early detection (rows per app needed).
 - Item 7: cross-dataset. Infeasible; see section 2.
 - Optional (not on the advisor's list): layout retraining test; tuned comparison with equal budgets.
 

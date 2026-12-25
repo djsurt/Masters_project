@@ -207,6 +207,16 @@ His requests:
   - Item 7 (train on one dataset, test on the other) has no usable feature mapping.
 - Conclusion: Kaggle is not a relabelled subset of the Android PCB dataset. They come from different kernels and architectures (32-bit ARM, 2011 or earlier, vs arm64, 2014 or later). "Same lab" cannot be settled from the data, and the Kaggle page description could not be read (it needs JavaScript).
 
+**2026-12-24: early detection on Android** (`android_baseline/scripts/15_early_detection.py` → `android_baseline/out/early_detection/`; advisor item 6; no training).
+- Setup: saved app-disjoint predictions (K200 runs, 4,222 apps) re-scored on part of each app; majority vote, ties = malware. One sweep (snapshot of all threads) is about one second; median 23 sweeps per app.
+- App accuracy after 1 / 2 / 5 / all sweeps: LightGBM 94.6 / 96.6 / 97.3 / 97.2; RF 94.9 / 96.8 / 97.0 / 97.0; Transformer (log) 91.8 / 95.4 / 96.8 / 96.8; Transformer (Min-Max) 90.2 / 94.7 / 96.3 / 96.6.
+- Within 1 point of final accuracy: 2 sweeps for the trees, 3 for the Transformers.
+- After one sweep LightGBM leads the log Transformer by 2.8 points (95% CI 2.2 to 3.5); by 10 sweeps the gap is 0.4 (−0.1 to 0.8).
+- Early errors are mostly benign apps called malware: after one sweep, benign accuracy is 92.5% (LightGBM) vs 86.6% (log) and 82.3% (Min-Max).
+- Row counts mislead. The first 10 sampled rows give 64–74%, but 10 random rows from the first sweep give 89–94% and 10 random rows from the whole recording 96.6–97.2%. The first rows are whichever threads are listed first, so report sweeps, not first-k rows.
+- Conclusion: no early-detection advantage for the Transformer; it needs slightly more data than the trees. One training seed, and the models were trained on whole recordings.
+- Consequence for item 5: accuracy is flat after about 5 sweeps, so a windowed model should be compared on short windows (1–3 sweeps), where there is headroom.
+
 ## Current answer to the research question
 
 - Row-split near-perfection is a split artefact: about 12 F1 points of the paper-style score come from
@@ -249,7 +259,7 @@ over default tree ensembles. The paper is being written by the student in `paper
 | 3 | Family-disjoint (AVClass) and temporal splits on Android | Blocked: no hashes, dates or families in the release; feasibility check (AndroZoo name matching) pending |
 | 4 | Learning curve with at least 5 seeds and different subsets | Not started (RunPod) |
 | 5 | Windowed Transformer vs trees on window statistics | Not started (needs design spec; model is row-wise) |
-| 6 | Rows per app needed (early detection) | Handed to a separate session: `docs/HANDOFF_ITEM6_EARLY_DETECTION.md` |
+| 6 | Rows per app needed (early detection) | Done 2026-12-24 (2 sweeps for trees, 3 for the Transformer) |
 | 7 | Train on one dataset, test on the other | Infeasible: no feature mapping (provenance check) |
 
 Optional, not on the advisor's list (ask him first): retrain without layout-revealing columns or within one
